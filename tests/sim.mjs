@@ -10,14 +10,14 @@ page.on('pageerror', e => errors.push(e.message));
 await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
 await page.goto(URL);
 await page.waitForFunction(() => window.__SOH, null, { timeout: 20000 });
-const results = await page.evaluate((N) => {
+const results = await page.evaluate(([N, DIFF]) => {
   const S = window.__SOH, out = [];
   const pairs = [['omgha', 'edina'], ['dream', 'crimson'], ['omgha', 'leafbirds'], ['dads', 'farm'], ['moorhead', 'buffalo']];
   for (let k = 0; k < N; k++) {
     const [h, a] = pairs[k % pairs.length];
     const H = S.teamById(h), A = S.teamById(a);
     let done = null;
-    S.startGame({ mode: 'quick', home: H, away: A, homeLineup: S.defaultLineup(H, false), awayLineup: S.defaultLineup(A, false), arena: k % 3 === 2 ? 'pond' : 'maplegrove', difficulty: 'varsity', powerups: k % 2 === 1, autoplay: true, skipIntro: true, silent: true, fastEnd: true });
+    S.startGame({ mode: 'quick', home: H, away: A, homeLineup: S.defaultLineup(H, false), awayLineup: S.defaultLineup(A, false), arena: k % 3 === 2 ? 'pond' : 'maplegrove', difficulty: DIFF, powerups: k % 2 === 1, autoplay: true, skipIntro: true, silent: true, fastEnd: true });
     const g = S.game; g.o.onEnd = res => { done = res; };
     let steps = 0;
     while (!done && steps < 60 * 600) { g.update(1 / 60, {}); steps++; if (g.state === 'goal' || g.state === 'replay' || g.state === 'intermission') g.skip(); }
@@ -25,7 +25,7 @@ const results = await page.evaluate((N) => {
     out.push({ match: h + ' v ' + a, score: done && done.score, shots: done && done.shots, hits: done && done.hits, sec: Math.round(steps / 60), ot: done && done.ot, so: done && done.shootout, kobeG: kobe ? kobe.g : '-' , final: !!done });
   }
   return out;
-}, N);
+}, [N, process.env.DIFF || 'bantam']);
 console.table(results);
 const bad = results.filter(r => !r.final);
 console.log('errors:', errors.length ? errors : 'none');

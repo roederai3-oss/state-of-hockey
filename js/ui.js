@@ -10,10 +10,16 @@
   // ---------- persistence ----------
   const SAVE_KEY = 'soh-save-v1', SET_KEY = 'soh-settings-v1';
   const DEF_SAVE = { v: 1, xp: 0, pucks: 100, wins: 0, losses: 0, games: 0, streak: 0, bestStreak: 0, goals: 0, kobeGoals: 0, hits: 0, ach: {}, unlocked: {}, trophies: [], owned: [], gear: {}, custom: [], rosterEdits: {}, crimsonRoster: null, kobeGuest: false, road: null, tourney: null, tourneyWins: 0, customLines: '', last: { home: 'dream', away: 'crimson' } };
-  const DEF_SET = { difficulty: 'varsity', periodLen: 60, sfx: 0.8, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
+  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
   function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Object.assign(clone(def), v || {}); } catch (e) { return clone(def); } }
   const save = SOH.save = load(SAVE_KEY, DEF_SAVE);
   const settings = SOH.settings = load(SET_KEY, DEF_SET);
+  // One-time switch to the new super-easy Mite level for everyone (they can raise it any time).
+  if (!settings.miteIntro) { settings.difficulty = 'mite'; settings.miteIntro = true; try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } }
+  // Boss games go one level above the player's setting instead of jumping straight to All-State.
+  const STEP_UP = { mite: 'squirt', squirt: 'peewee', peewee: 'bantam', bantam: 'highschool', highschool: 'highschool' };
+  const LEVELS = [['mite', 'Mite (Super Easy)'], ['squirt', 'Squirt'], ['peewee', 'Peewee'], ['bantam', 'Bantam'], ['highschool', 'High School']];
+  settings.difficulty = { rookie: 'squirt', varsity: 'bantam', allstate: 'highschool' }[settings.difficulty] || settings.difficulty;
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private mode: ignore */ } }
   const level = () => Math.floor(save.xp / 600) + 1;
 
@@ -237,7 +243,7 @@
   // ---------- team select ----------
   function teamSelect(cfg) {
     const st = { side: 0, tab: 'assoc', home: cfg.home || save.last.home || 'omgha', away: cfg.away || (save.last.away !== (cfg.home || save.last.home) ? save.last.away : 'edina') || 'edina', kit: 'home', arena: cfg.arena || 'auto', diff: settings.difficulty, madness: cfg.mode === 'pond' ? true : settings.madness, pick: null };
-    if (cfg.mode === 'crimson') st.diff = 'allstate';
+    if (cfg.mode === 'crimson') st.diff = STEP_UP[settings.difficulty] || 'highschool';
     if (!unlocked(teamById(st.home))) st.home = 'omgha';
     if (cfg.lockHome) st.home = cfg.home;
     const lockAway = !!cfg.away || cfg.mode === 'practice' || cfg.mode === 'shootout' && false;
@@ -265,7 +271,7 @@
         <div class="teamgrid">${list.length ? list.map(teamCard).join('') : '<p class="small">No custom teams yet. Make one in Create a Team.</p>'}</div>
         <div class="opts">
           <label class="opt">Arena <select id="o-arena"><option value="auto">Home arena</option>${arenas.map(([k, a]) => `<option value="${k}" ${st.arena === k ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
-          <label class="opt">CPU <select id="o-diff">${[['rookie', 'Rookie'], ['varsity', 'Varsity'], ['allstate', 'All-State']].map(([k, l]) => `<option value="${k}" ${st.diff === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="opt">CPU <select id="o-diff">${LEVELS.map(([k, l]) => `<option value="${k}" ${st.diff === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="opt">Jersey <select id="o-kit">${[['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']].map(([k, l]) => `<option value="${k}" ${st.kit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="opt"><input type="checkbox" id="o-mad" ${st.madness ? 'checked' : ''}> Arcade Madness (power-ups)</label>
         </div>
@@ -426,7 +432,7 @@
       const kobeG = res.players[0].filter(p => p.kobe).reduce((s, p) => s + p.g, 0);
       save.goals += myGoals; save.kobeGoals += kobeG; save.hits += res.hits[0];
       if (won) { save.wins++; save.streak++; save.bestStreak = Math.max(save.bestStreak, save.streak); } else { save.losses++; save.streak = 0; }
-      xp = 120 + myGoals * 25 + res.hits[0] * 5 + (won ? 180 : 0) + (cfg.difficulty === 'allstate' ? 80 : 0);
+      xp = 120 + myGoals * 25 + res.hits[0] * 5 + (won ? 180 : 0) + (cfg.difficulty === 'highschool' ? 80 : 0);
       pucks = 25 + myGoals * 6 + (won ? 60 : 0) + (cfg.away.id === 'crimson' && won ? 200 : 0);
       save.xp += xp; save.pucks += pucks;
       const g = id => { const n = grant(id); if (n) newAch.push(n); };
@@ -514,7 +520,7 @@
     if ($('r-play')) $('r-play').onclick = () => {
       const opp = teamById(r.opps[r.stage]);
       const arena = r.stage === 6 ? 'stpaul' : r.stage === 7 ? 'maplegrove' : (r.stage % 2 ? opp.arena : me.arena) || 'community';
-      startGame({ mode: 'road', road: true, home: me, away: opp, homeLineup: defaultLineup(me, true), awayLineup: defaultLineup(opp, false), arena, difficulty: r.stage >= 5 ? 'allstate' : settings.difficulty, powerups: settings.madness, homeKit: 'home', awayKit: 'away', championship: r.stage === 6 });
+      startGame({ mode: 'road', road: true, home: me, away: opp, homeLineup: defaultLineup(me, true), awayLineup: defaultLineup(opp, false), arena, difficulty: r.stage >= 5 ? STEP_UP[settings.difficulty] || 'highschool' : settings.difficulty, powerups: settings.madness, homeKit: 'home', awayKit: 'away', championship: r.stage === 6 });
     };
     if ($('r-new')) $('r-new').onclick = () => { save.road = null; persist(); roadScreen(); };
     $('r-quit').onclick = () => { save.road = null; persist(); roadScreen(); };
@@ -772,7 +778,7 @@
     const chk = (id, val, l) => `<label class="opt"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}> ${l}</label>`;
     panel('Settings', `<div class="left60">
       <div class="section"><h3>GAMEPLAY</h3><div class="opts">
-        <label class="opt">CPU ${sel('s-diff', S.difficulty, [['rookie', 'Rookie'], ['varsity', 'Varsity'], ['allstate', 'All-State']])}</label>
+        <label class="opt">CPU ${sel('s-diff', S.difficulty, LEVELS)}</label>
         <label class="opt">Period ${sel('s-len', S.periodLen, [[45, '0:45'], [60, '1:00'], [90, '1:30'], [120, '2:00']])}</label>
         ${chk('s-assist', S.assist, 'Assisted aiming')}${chk('s-auto', S.autoSwitch, 'Auto-switch defender')}${chk('s-rep', S.replays, 'Goal replays')}${chk('s-mad', S.madness, 'Arcade Madness by default')}</div></div>
       <div class="section"><h3>CONTROLS</h3><div class="opts">

@@ -13,13 +13,21 @@
   const len = (x, z) => Math.hypot(x, z);
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
-  const DIFF = { rookie: { spd: 0.84, react: 0.65, aggro: 0.45, shoot: 0.8, gk: -0.08 }, varsity: { spd: 0.93, react: 0.85, aggro: 0.7, shoot: 1, gk: 0 }, allstate: { spd: 1.0, react: 1, aggro: 0.95, shoot: 1.15, gk: 0.05 } };
+  // Difficulty levels, named after Minnesota youth hockey levels (easiest to hardest).
+  const DIFF = {
+    mite: { spd: 0.76, react: 0.4, aggro: 0.2, shoot: 0.6, gk: -0.22, reach: 0.8, you: 1.1, myGk: 0.12, help: true },
+    squirt: { spd: 0.84, react: 0.65, aggro: 0.45, shoot: 0.8, gk: -0.08 },
+    peewee: { spd: 0.89, react: 0.75, aggro: 0.58, shoot: 0.9, gk: -0.04 },
+    bantam: { spd: 0.93, react: 0.85, aggro: 0.7, shoot: 1, gk: 0 },
+    highschool: { spd: 1.0, react: 1, aggro: 0.95, shoot: 1.15, gk: 0.05 }
+  };
+  DIFF.rookie = DIFF.squirt; DIFF.varsity = DIFF.bantam; DIFF.allstate = DIFF.highschool; // old save names
 
   class Game {
     constructor(renderer, opts) {
       this.r = renderer; this.o = opts;
       this.mode = opts.mode || 'quick';
-      this.diff = DIFF[opts.difficulty || 'varsity'];
+      this.diff = DIFF[opts.difficulty] || DIFF.bantam;
       this.scene = new T.Scene();
       this.cam = new T.PerspectiveCamera(42, 2, 0.5, 260);
       this.camPos = new T.Vector3(0, 20, 22); this.camLook = new T.Vector3(0, 0, 0);
@@ -295,6 +303,7 @@
       let maxSp = 8.4 + (this.rating(s, 'speed') - 80) * 0.075;
       let acc = 21 + (this.rating(s, 'accel') - 80) * 0.3;
       if (s.team === 1 || (s !== u)) maxSp *= (s.team === 1 ? this.diff.spd : 0.95);
+      if (s.team === 0) maxSp *= this.diff.you || 1;
       if (turbo) { maxSp *= 1.32; acc *= 1.35; }
       if (this.eff(s.team, 'turbo')) { maxSp *= 1.45; acc *= 1.5; }
       if (P.owner === s) maxSp *= 0.93;
@@ -365,25 +374,27 @@
       const facing = { x: Math.cos(s.face), z: Math.sin(s.face) };
       const toNet = { x: netX - P.x, z: -P.z }, dn = len(toNet.x, toNet.z);
       const facingNet = (facing.x * toNet.x + facing.z * toNet.z) / dn;
-      if (inZone && facingNet > -0.2) {
+      // Mite level: the player's shots always go toward the net from the attacking half, aimed away from the goalie.
+      const helped = this.diff.help && s.team === 0 && s === this.user();
+      if ((inZone && facingNet > -0.2) || (helped && (s.x * t.side) > 0)) {
         // aim: far corner from goalie, or where the stick (joystick) points
         const u = this.user(), inp = SOH.input || {};
         let side = gk.z >= P.z * 0.15 ? -1 : 1;
-        if (s === u && Math.abs(inp.y || 0) > 0.35 && !(SOH.settings && SOH.settings.assist === false)) side = Math.sign(inp.y);
-        if (Math.random() < 0.25) side = -side;
+        if (!helped && s === u && Math.abs(inp.y || 0) > 0.35 && !(SOH.settings && SOH.settings.assist === false)) side = Math.sign(inp.y);
+        if (!helped && Math.random() < 0.25) side = -side;
         tx = netX; tz = side * (R.GW / 2 - 0.55);
         ty = kind === 'slap' ? rand(0.25, 1.15) : rand(0.12, 1.0);
-        const err = (1 - acc / 100) * 1.8 + (kind === 'slap' ? (1 - power) * 0.35 : 0) + (dn > 15 ? 0.3 : 0);
+        const err = ((1 - acc / 100) * 1.8 + (kind === 'slap' ? (1 - power) * 0.35 : 0) + (dn > 15 ? 0.3 : 0)) * (helped ? 0.4 : 1);
         tz += randn() * err; ty = clamp(ty + randn() * err * 0.5, 0.05, 2.2);
         // aim "assist" off: shoot where you face
-        if (SOH.settings && SOH.settings.assist === false && s === u) { tz = P.z + facing.z / Math.max(0.2, Math.abs(facing.x)) * Math.abs(netX - P.x); }
+        if (!helped && SOH.settings && SOH.settings.assist === false && s === u) { tz = P.z + facing.z / Math.max(0.2, Math.abs(facing.x)) * Math.abs(netX - P.x); }
       } else {
         tx = P.x + facing.x * 20; tz = P.z + facing.z * 20; ty = 0.2;
       }
       const dx = tx - P.x, dz = tz - P.z, dl = len(dx, dz) || 1, tt = dl / speed;
       P.vx = dx / dl * speed + s.vx * 0.3; P.vz = dz / dl * speed + s.vz * 0.3;
       P.vy = clamp((ty - P.y) / tt + 0.5 * G * tt, 0, 14);
-      P.shot = { by: s, team: s.team, kind, speed, t: 0, rocket, onNet: inZone && Math.abs(tz) < R.GW / 2 && ty < R.GH, goalieZ: gk.z, counted: false, clutch: s.kobe && this.clutchOn(), snipe: s.rocco && kind !== 'slap' };
+      P.shot = { by: s, team: s.team, kind, speed, t: 0, rocket, helped, onNet: (inZone || helped) && Math.abs(tz) < R.GW / 2 && ty < R.GH, goalieZ: gk.z, counted: false, clutch: s.kobe && this.clutchOn(), snipe: s.rocco && kind !== 'slap' };
       P.pass = null; P.trail = speed > 28 ? 1 : 0;
       s.parts.stickPivot.rotation.x = -0.9; s.swing = 0.25;
       this.particles.burst(P.x, 0.1, P.z, 6, 3, '#ffffff', 0.3);
@@ -494,7 +505,7 @@
     // ---------- AI ----------
     ai(s, dt) {
       const t = this.teams[s.team], opp = this.teams[1 - s.team], P = this.puck, side = t.side;
-      const me = s, diff = s.team === 1 ? this.diff : DIFF.varsity;
+      const me = s, diff = s.team === 1 ? this.diff : DIFF.bantam;
       const so = this.state === 'so_play';
       const goalX = side * R.GX;
       const iq = this.rating(s, 'iq');
@@ -600,7 +611,7 @@
         const tt = (tx - P.x) / (P.vx || 1e-3);
         if (tt > 0 && tt < 1.2) { tz = clamp(P.z + P.vz * tt, -R.GW / 2 - 0.4, R.GW / 2 + 0.4); g.track = tt; }
       }
-      const gs = (4.4 + (reflex - 80) * 0.13) * (shot ? 1.55 : 1);
+      const gs = Math.max(1.5, 4.4 + (reflex - 80) * 0.13) * (shot ? 1.55 : 1);
       const dz = tz - g.z, mv = clamp(dz, -gs * dt, gs * dt);
       g.vz = mv / dt; g.z += mv;
       g.x += (tx - g.x) * Math.min(1, dt * 4); g.vx = 0;
@@ -626,7 +637,7 @@
         const g = t.goalie;
         const before = prev.x - g.x, after = P.x - g.x;
         if (Math.sign(before) === Math.sign(after) && Math.abs(after) > 0.35) continue;
-        const reach = 0.95 + (g.dive > 0 ? 0.6 : 0) + (this.eff(g.team, 'brick') ? 0.5 : 0);
+        const reach = (0.95 + (g.dive > 0 ? 0.6 : 0)) * (g.team === 1 ? this.diff.reach || 1 : 1) + (this.eff(g.team, 'brick') ? 0.5 : 0);
         const dz = Math.abs(P.z - g.z);
         if (dz > reach || P.y > 1.7) continue;
         const sp = len(P.vx, P.vz);
@@ -638,6 +649,8 @@
         if (P.shot.snipe) p -= 0.1;
         if (P.shot.kind === 'onetimer') p -= 0.12;
         if (P.shot.deflected) p -= 0.2;
+        if (g.team === 0) p += this.diff.myGk || 0;
+        if (P.shot.helped) p -= 0.15;
         if (g.knock > 0) p -= 0.3;
         if (this.o.home.id === 'dads' && g.team === 0 && this.o.dadChallenge) p += 0;
         p = clamp(p, 0.15, 0.97);
