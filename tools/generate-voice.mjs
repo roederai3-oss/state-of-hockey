@@ -26,23 +26,31 @@ for (const [group, arr] of Object.entries(D.COMMENTARY)) {
   if (only && !only.some(o => group === o || group.startsWith(o + '_'))) continue;
   for (const l of arr) lines.push(l);
 }
-let made = 0;
-for (const l of lines) {
-  if (made >= limit) break;
-  const file = path.join(outDir, l.id + '.mp3');
-  if (fs.existsSync(file)) continue;
+const todo = lines.filter(l => !fs.existsSync(path.join(outDir, l.id + '.mp3'))).slice(0, limit);
+const format = process.env.ELEVENLABS_FORMAT || 'mp3_44100_64';
+let made = 0, failed = 0;
+async function makeOne(l) {
   // placeholders like {player} are spoken generically
   const text = l.text.replace(/\{player\}/g, 'the kid').replace(/\{team\}/g, 'the home team').replace(/\{opp\}/g, 'the visitors').replace(/\{\w+\}/g, '');
   const spoken = D.sayable(text);
-  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
-    method: 'POST',
-    headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-    body: JSON.stringify({ text: spoken, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.6 } })
-  });
-  if (!res.ok) { console.error(l.id, res.status, await res.text()); break; }
-  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  made++; console.log('saved', l.id);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=${format}`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
+      body: JSON.stringify({ text: spoken, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2' })
+    });
+    if (res.ok) { fs.writeFileSync(path.join(outDir, l.id + '.mp3'), Buffer.from(await res.arrayBuffer())); made++; console.log(`saved ${l.id} (${made}/${todo.length})`); return; }
+    const body = await res.text();
+    if (res.status === 429 || res.status >= 500) { await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); continue; }
+    console.error(l.id, res.status, body.slice(0, 300)); failed++; return;
+  }
+  failed++; console.error(l.id, 'gave up after retries');
 }
+// A few at a time (ElevenLabs limits concurrent requests by plan).
+const workers = +(process.env.ELEVENLABS_PARALLEL || 3);
+let next = 0;
+await Promise.all(Array.from({ length: workers }, async () => { while (next < todo.length) await makeOne(todo[next++]); }));
+if (failed) console.error(`${failed} lines failed; run again to retry just those.`);
 // List every clip so the website plays them for everyone (voice/manifest.json).
 const all = fs.readdirSync(outDir).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4)).sort();
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(all));
