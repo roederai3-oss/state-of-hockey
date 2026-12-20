@@ -264,3 +264,6 @@ summary{font-weight:800;cursor:pointer;min-height:32px;display:flex;align-items:
 /* camera zoom buttons: top-right corner, above the touch areas */
 #hud .zoombtn{left:auto;right:calc(10px + var(--sr));color:#fff;font-size:26px;line-height:1;z-index:5}
 #zoomout{right:calc(60px + var(--sr)) !important}
+/* very short screens (iPhone Safari with its toolbars showing): shrink and allow scrolling */
+#title.show{overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media (max-height:320px){#title.show{align-content:start;padding-top:calc(6px + var(--st))}.logo.big .l1{display:none}.logo.big .l2{font-size:30px}.logo .l3{font-size:14px}.tag{font-size:11px;margin-top:2px}.mainmenu{gap:4px;margin-top:4px}.menu-btn{min-height:30px!important;font-size:13px!important;padding:4px 6px}}
