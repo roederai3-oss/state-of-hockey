@@ -10,7 +10,7 @@
   // ---------- persistence ----------
   const SAVE_KEY = 'soh-save-v1', SET_KEY = 'soh-settings-v1';
   const DEF_SAVE = { v: 1, xp: 0, pucks: 100, wins: 0, losses: 0, games: 0, streak: 0, bestStreak: 0, goals: 0, kobeGoals: 0, hits: 0, ach: {}, unlocked: {}, trophies: [], owned: [], gear: {}, custom: [], rosterEdits: {}, crimsonRoster: null, kobeGuest: false, road: null, tourney: null, tourneyWins: 0, customLines: '', last: { home: 'dream', away: 'crimson' } };
-  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, controls: 'easy', assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
+  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, controls: 'easy', unlimitedTurbo: false, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
   function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Object.assign(clone(def), v || {}); } catch (e) { return clone(def); } }
   const save = SOH.save = load(SAVE_KEY, DEF_SAVE);
   const settings = SOH.settings = load(SET_KEY, DEF_SET);
@@ -811,6 +811,7 @@
         <label class="opt">Controls ${sel('s-ctl', S.controls, [['easy', 'Easy: push stick all the way = turbo'], ['controller', 'Controller: game-controller buttons'], ['classic', 'Classic: original layout']])}</label>
         <label class="opt">Button size <input type="range" id="s-bs" min="0.75" max="1.4" step="0.05" value="${S.btnScale}"></label>
         <label class="opt">Button opacity <input type="range" id="s-ba" min="0.3" max="1" step="0.05" value="${S.btnAlpha}"></label>
+        ${chk('s-ut', S.unlimitedTurbo, 'Unlimited turbo (your player never runs out)')}
         ${chk('s-hap', S.haptics, 'Vibration (Android)')}</div></div>
       <div class="section"><h3>AUDIO & ANNOUNCER</h3><div class="opts">
         <label class="opt">Effects <input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${S.sfx}"></label>
@@ -827,7 +828,7 @@
     </div>`);
     const bind = (id, key, conv) => { const el = $(id); el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { S[key] = el.type === 'checkbox' ? el.checked : conv ? conv(el.value) : el.value; persist(); applySettings(); }); };
     bind('s-diff', 'difficulty'); bind('s-len', 'periodLen', Number); bind('s-assist', 'assist'); bind('s-auto', 'autoSwitch'); bind('s-rep', 'replays'); bind('s-mad', 'madness');
-    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-ctl', 'controls'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
+    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-ctl', 'controls'); bind('s-ut', 'unlimitedTurbo'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
     bind('s-von', 'voiceOn'); bind('s-cap', 'captions'); bind('s-unlock', 'unlockAll');
     $('s-test').onclick = () => { unlockAudio(); SOH.announcer.say(pick(['kobe_goal', 'hit', 'openmiss', 'opening']), { player: 'Kobe Roeder', team: 'OMGHA', opp: 'Edina' }, 3); };
     $('s-clips').onchange = async e => { const n = await SOH.VoicePack.addFiles([...e.target.files]); toast(`Loaded ${n} clips`); settingsScreen(); };
