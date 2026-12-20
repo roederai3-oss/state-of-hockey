@@ -677,6 +677,7 @@
       const big = g.dive > 0 || sp > 36;
       if (sp > 34 && Math.random() < 0.5) { g.knock = 0.6; g.x -= def * -0.0; this.say('goalieHit', {}, 1); }
       if (shooter && shooter.kobe) this.say('kobe_miss', {}, 1);
+      else if (g.p.omgha && SOH.Data.COMMENTARY['save_' + g.p.first.toLowerCase()] && (big || Math.random() < 0.35)) this.say('save_' + g.p.first.toLowerCase(), {}, 2);
       else if (big) this.say('bigsave', {}, 2); else this.say('save', {}, 1);
       this.emit('save', { team: g.team, big });
       SOH.Sfx.cheer(0.4);
@@ -939,6 +940,7 @@
         else if (scorer.g >= 2) this.say('kobe_again', {}, 3);
         else this.say('kobe_goal', {}, 3);
       } else if (scorer.korbin) this.say('korbin_goal', {}, 3);
+      else if (scorer.p.omgha && SOH.Data.COMMENTARY['goal_' + scorer.p.first.toLowerCase()]) this.say('goal_' + scorer.p.first.toLowerCase(), {}, 3);
       else if (scorer.rocco) this.say('rocco_goal', {}, 3);
       else if (team.dream) this.say('dream_goal', {}, 3);
       else if (team.dads) this.say('dads_goal', {}, 3);
