@@ -1,0 +1,14 @@
+{
+  "name": "State of Hockey 3v3",
+  "short_name": "State of Hockey",
+  "description": "Minnesota Hockey. Zero Chill. Arcade 3-on-3 hockey.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1116",
+  "theme_color": "#d1122f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

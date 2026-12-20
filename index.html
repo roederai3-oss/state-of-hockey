@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>State of Hockey 3v3</title>
+<meta name="claude:search" content="A 3D arcade hockey game: 3-on-3 with cartoon big-head players, Minnesota youth hockey teams, a joking play-by-play announcer with captions, body checks, slap shots, power-ups and shootouts. Play with touch controls on a phone in landscape or a keyboard on desktop. Includes tournament, season, team creator and trophy room modes.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="State of Hockey">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- Loading -->
+<div id="loading" class="screen show">
+  <div class="logo"><span class="l1">STATE OF</span><span class="l2">HOCKEY</span><span class="l3">3v3</span></div>
+  <p class="tag">Minnesota Hockey. Zero Chill.</p>
+  <div class="bar"><i id="loadbar"></i></div>
+  <p id="loadmsg" class="small">Sharpening skates…</p>
+</div>
+
+<!-- Title / main menu -->
+<div id="title" class="screen">
+  <div class="titlewrap">
+    <div class="logo big"><span class="l1">STATE OF</span><span class="l2">HOCKEY</span><span class="l3">3v3</span></div>
+    <p class="tag">Minnesota Hockey. Zero Chill.</p>
+  </div>
+  <nav class="mainmenu" id="mainmenu"></nav>
+  <div class="profile" id="profile"></div>
+</div>
+
+<!-- Generic panel screen (team select, settings, etc. are rendered into here) -->
+<div id="panel" class="screen">
+  <header class="panelhead"><button class="back" id="backbtn" aria-label="Back">‹ Back</button><h2 id="paneltitle"></h2><span id="panelextra"></span></header>
+  <div class="panelbody" id="panelbody"></div>
+</div>
+
+<!-- In-game HUD -->
+<div id="hud" class="screen">
+  <div class="scorebug">
+    <div class="sb-team" id="sb-home"><b class="abbr"></b><span class="score">0</span></div>
+    <div class="sb-mid"><span id="sb-clock">1:00</span><small id="sb-period">1ST</small></div>
+    <div class="sb-team away" id="sb-away"><span class="score">0</span><b class="abbr"></b></div>
+  </div>
+  <button id="pausebtn" class="hudbtn" aria-label="Pause">II</button>
+  <div id="pubadges"></div>
+  <div id="turbometer"><i></i></div>
+  <div id="endurance" hidden><span>DAD ENDURANCE</span><i></i></div>
+  <div id="banner"><b></b><small></small></div>
+  <div id="skiphint">Tap to skip</div>
+  <div id="replaytag">REPLAY</div>
+  <div id="sohud" hidden></div>
+  <!-- touch controls -->
+  <div id="stickzone"></div>
+  <div id="stick"><div class="knob"></div></div>
+  <div id="buttons">
+    <button class="btn b-a" data-k="A"><span>SHOOT</span></button>
+    <button class="btn b-b" data-k="B"><span>PASS</span></button>
+    <button class="btn b-c" data-k="C"><span>DEKE</span></button>
+    <button class="btn b-t" data-k="T"><span>TURBO</span></button>
+  </div>
+  <div id="keyhint">Move: WASD/Arrows · Shoot/Check: J or Space (hold = slap) · Pass/Switch: K · Deke/Poke: L · Turbo: Shift · Pause: Esc</div>
+</div>
+
+<div id="caption"><span></span><em>Joey Roeder</em></div>
+
+<!-- Pause -->
+<div id="pause" class="screen modal">
+  <div class="card">
+    <h2>Paused</h2>
+    <button class="menu-btn" id="resume">Resume</button>
+    <button class="menu-btn ghost" id="howto2">How to play</button>
+    <button class="menu-btn ghost" id="quit">Quit to menu</button>
+  </div>
+</div>
+
+<!-- Postgame -->
+<div id="post" class="screen">
+  <div class="postwrap" id="postbody"></div>
+</div>
+
+<!-- Rotate hint -->
+<div id="rotate"><div><b>Turn your phone sideways</b><p>State of Hockey plays in landscape.</p></div></div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+<script>window.THREE || document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/models.js"></script>
+<script src="js/game.js"></script>
+<script src="js/showroom.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
