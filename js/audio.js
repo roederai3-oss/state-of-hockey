@@ -13,6 +13,7 @@
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older iPhones */ }
       this.ctx = new AC();
       this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
       // white-noise buffer shared by many effects
@@ -76,8 +77,36 @@
     crowd(level) { if (this.crowdGain) this.crowdGain.gain.setTargetAtTime(level, this.now(), 0.3); }
     // crowdBase: 0 on menus (silent), small during games
     setCrowdBase(v) { this.crowdBase = v; this.crowd(v); }
-    cheer(sec) { if (!this.crowdGain) return; this.crowd(0.16); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(this.crowdBase), (sec || 1) * 2500); }
-    groan() { this.crowd(0.1); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(0.03), 900); }
+    cheer(sec) {
+      if (!this.crowdGain) return; this.crowd(0.16); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(this.crowdBase), (sec || 1) * 2500);
+      this.roar(sec || 1);
+    }
+    // A crowd roar plus applause, in the range phone speakers can actually play.
+    roar(sec) {
+      if (!this.ctx) return;
+      const t = this.now(), level = Math.max(0.3, Math.min(1.2, sec)), dur = 1 + level * 1.8;
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(650, t); f.frequency.linearRampToValueAtTime(1050, t + 0.5); f.Q.value = 0.8;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45 * level, t + 0.25);
+      g.gain.setValueAtTime(0.45 * level, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.1);
+      const n = Math.round(45 * dur * level);
+      for (let i = 0; i < n; i++) {
+        const ct = t + 0.05 + Math.random() * dur * 0.85, fade = Math.max(0.05, 1 - (ct - t) / dur);
+        const c = this.ctx.createBufferSource(); c.buffer = this.noise;
+        const cf = this.ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 1300 + Math.random() * 2700; cf.Q.value = 1.3;
+        const cg = this.ctx.createGain(); cg.gain.setValueAtTime(0.0001, ct); cg.gain.exponentialRampToValueAtTime(0.3 * level * fade + 0.01, ct + 0.003); cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.05);
+        c.connect(cf); cf.connect(cg); cg.connect(this.master); c.start(ct, Math.random() * 1.5); c.stop(ct + 0.07);
+      }
+    }
+    groan() {
+      this.crowd(0.1); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(this.crowdBase), 900);
+      if (!this.ctx) return; // "awww": a falling crowd sound
+      const t = this.now(), s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(380, t + 1.1); f.Q.value = 2.2;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 1.3);
+    }
     vibrate(ms) { try { if (SOH.settings && SOH.settings.haptics && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not supported */ } }
   }
 
@@ -158,9 +187,18 @@
       if (!this.voiceOn || this.vol <= 0) return;
       const clip = SOH.VoicePack.clips[id];
       if (clip) {
-        this.audio = new Audio(clip); this.audio.volume = this.vol;
-        this.audio.onloadedmetadata = () => { this.busyUntil = performance.now() + this.audio.duration * 1000; };
-        this.audio.play().catch(() => {});
+        const ctx = SOH.Sfx && SOH.Sfx.ctx;
+        if (!ctx) { this.playElement(clip); return; }
+        if (ctx.state !== 'running') ctx.resume();
+        const token = this.token, asked = performance.now();
+        this.clipBuffer(clip).then(buf => {
+          if (token !== this.token || performance.now() - asked > 2500) return; // replaced, or too late to matter
+          const src = ctx.createBufferSource(); src.buffer = buf;
+          const g = ctx.createGain(); g.gain.value = this.vol; src.connect(g); g.connect(ctx.destination);
+          src.start(); this.src = src;
+          this.busyUntil = performance.now() + buf.duration * 1000;
+          src.onended = () => { if (this.src === src) this.src = null; };
+        }).catch(() => { if (token === this.token) this.playElement(clip); });
         return;
       }
       if (root.speechSynthesis) {
@@ -174,7 +212,32 @@
         } catch (e) { /* ignore */ }
       }
     }
+    // Decoded clips are kept in a small cache so repeat calls start instantly.
+    clipBuffer(url) {
+      const c = this.bufCache || (this.bufCache = new Map());
+      if (c.has(url)) { const p = c.get(url); c.delete(url); c.set(url, p); return p; }
+      const ctx = SOH.Sfx.ctx;
+      const p = fetch(url).then(r => { if (!r.ok) throw new Error('clip ' + r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)));
+      p.catch(() => c.delete(url));
+      c.set(url, p); if (c.size > 60) c.delete(c.keys().next().value);
+      return p;
+    }
+    // Download (not decode) the clips for these line groups ahead of time, a few at a time.
+    warm(cats) {
+      const urls = [];
+      for (const cat of cats) for (const l of this.lines(cat)) { const u = SOH.VoicePack.clips[l.id]; if (u && !/^blob:/.test(u)) urls.push(u); }
+      let i = 0; const next = () => { if (i >= urls.length) return; fetch(urls[i++]).catch(() => {}).then(() => setTimeout(next, 120)); };
+      next(); next();
+    }
+    playElement(clip) {
+      this.audio = new Audio(clip); this.audio.volume = this.vol;
+      this.audio.onloadedmetadata = () => { this.busyUntil = performance.now() + this.audio.duration * 1000; };
+      this.audio.play().catch(() => {});
+    }
     stop() {
+      this.token = (this.token || 0) + 1;
+      if (this.src) { try { this.src.stop(); } catch (e) { /* already ended */ } this.src = null; }
       if (this.audio) { try { this.audio.pause(); } catch (e) { /* ignore */ } this.audio = null; }
       try { if (root.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     }
@@ -190,6 +253,11 @@
   }
 
   SOH.Sfx = new Sfx();
+  // iPhones pause web audio after a phone call or switching apps: wake it on the next tap.
+  const wake = () => { const c = SOH.Sfx.ctx; if (c && c.state !== 'running') c.resume().catch(() => {}); };
+  document.addEventListener('pointerdown', wake, { passive: true });
+  document.addEventListener('touchend', wake, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   // Background music for the menus (music/menu.mp3). Paused during games.
   const Music = {
     el: null, gain: null, vol: 0.5, want: false, unlocked: false,

@@ -350,6 +350,13 @@
     resize();
     active = game;
     game.start();
+    // Pre-download this game's name calls so they play right on time.
+    try {
+      const ids = [cfg.home, cfg.away].flatMap(t => t && t.roster ? t.roster.skaters.concat(t.roster.goalies) : []);
+      const cats = ['goal', 'save', 'bigsave'];
+      ids.forEach(p => { const n = String(p.first || '').toLowerCase(); cats.push('goal_' + n, 'save_' + n); if (p.id === 'kobe') cats.push('kobe_goal', 'kobe_intro'); if (p.id === 'korbin') cats.push('korbin_goal'); if (p.id === 'rocco') cats.push('rocco_goal'); });
+      SOH.announcer.warm([...new Set(cats)].filter(c => D.COMMENTARY[c]));
+    } catch (e) { /* warm-up is optional */ }
     setupHud(cfg);
     show('hud');
   }
