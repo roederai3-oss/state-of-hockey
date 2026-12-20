@@ -15,11 +15,11 @@
 
   // Difficulty levels, named after Minnesota youth hockey levels (easiest to hardest).
   const DIFF = {
-    mite: { spd: 0.76, react: 0.4, aggro: 0.2, shoot: 0.6, gk: -0.22, reach: 0.8, you: 1.1, myGk: 0.12, help: true },
-    squirt: { spd: 0.84, react: 0.65, aggro: 0.45, shoot: 0.8, gk: -0.08 },
-    peewee: { spd: 0.89, react: 0.75, aggro: 0.58, shoot: 0.9, gk: -0.04 },
-    bantam: { spd: 0.93, react: 0.85, aggro: 0.7, shoot: 1, gk: 0 },
-    highschool: { spd: 1.0, react: 1, aggro: 0.95, shoot: 1.15, gk: 0.05 }
+    mite: { spd: 0.76, react: 0.4, aggro: 0.2, shoot: 0.6, gk: -0.22, reach: 0.8, you: 1.1, myGk: 0.12, help: true, safePass: 0.95 },
+    squirt: { spd: 0.84, react: 0.65, aggro: 0.45, shoot: 0.8, gk: -0.08, safePass: 0.85 },
+    peewee: { spd: 0.89, react: 0.75, aggro: 0.58, shoot: 0.9, gk: -0.04, safePass: 0.75 },
+    bantam: { spd: 0.93, react: 0.85, aggro: 0.7, shoot: 1, gk: 0, safePass: 0.65 },
+    highschool: { spd: 1.0, react: 1, aggro: 0.95, shoot: 1.15, gk: 0.05, safePass: 0.5 }
   };
   DIFF.rookie = DIFF.squirt; DIFF.varsity = DIFF.bantam; DIFF.allstate = DIFF.highschool; // old save names
 
@@ -406,7 +406,8 @@
       const t = this.teams[s.team];
       const mates = t.skaters.filter(m => m !== s && m.knock <= 0);
       if (!mates.length) return;
-      const target = forceTo || Core.choosePassTarget(s, dir || { x: 0, z: 0 }, mates.map(m => Object.assign(m, { open: this.openness(m) })), t.side);
+      const human = s.team === 0 && !this.o.autoplay;
+      const target = forceTo || Core.choosePassTarget(s, dir || { x: 0, z: 0 }, mates.map(m => Object.assign(m, { open: this.openness(m) + (human ? (this.laneClear(s, m, 1) ? 1.5 : -1.5) : 0) })), t.side);
       if (!target) return;
       const speed = 17 + this.rating(s, 'pass') * 0.075;
       const d0 = len(target.x - s.x, target.z - s.z), tt = d0 / speed;
@@ -418,7 +419,10 @@
       const err = (1 - this.rating(s, 'pass') / 100) * 0.22 * randn();
       const ang = Math.atan2(dz, dx) + err;
       P.vx = Math.cos(ang) * speed; P.vz = Math.sin(ang) * speed; P.vy = 0;
-      P.pass = { to: target, by: s, t: 0 }; P.shot = null;
+      // Pass help for the player: the puck curves toward the teammate, who catches it from farther away,
+      // and most passes can't be picked off (how many depends on the level).
+      const helped = human && this.state !== 'so_play';
+      P.pass = { to: target, by: s, t: 0, helped, safe: helped && Math.random() < (this.diff.safePass || 0.7) }; P.shot = null;
       s.pickCD = 0.3; s.swing = 0.15;
       this.sfx('pass');
       if (s.team === 0 && !this.o.autoplay && this.state !== 'so_play') { this.T0.ctrl = this.T0.skaters.indexOf(target); }
@@ -726,7 +730,18 @@
       const f = 1 - (P.y > 0.1 ? 0.05 : 0.45) * dt * (this.eff(0, 'vortex') || this.eff(1, 'vortex') ? 0.5 : 1);
       P.vx *= f; P.vz *= f;
       if (P.shot) { P.shot.t += dt; if (P.shot.t > 1.5) this.shotMissed(); }
-      if (P.pass) { P.pass.t += dt; if (P.pass.t > 2) P.pass = null; }
+      if (P.pass) {
+        P.pass.t += dt; if (P.pass.t > 2) P.pass = null;
+        else if (P.pass.helped && !P.owner) {
+          const b = this.blade(P.pass.to), sp = len(P.vx, P.vz);
+          if (sp > 4) {
+            const want = Math.atan2(b.z - P.z, b.x - P.x), cur = Math.atan2(P.vz, P.vx);
+            let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+            const turn = clamp(d, -5 * dt, 5 * dt) * (Math.abs(d) < 1.6 ? 1 : 0);
+            P.vx = Math.cos(cur + turn) * Math.max(sp, 12); P.vz = Math.sin(cur + turn) * Math.max(sp, 12);
+          }
+        }
+      }
       // pickup
       if (this.state === 'play' || this.state === 'so_play') this.pickup();
       // trail on hard shots
@@ -776,7 +791,11 @@
         if (s.knock > 0 || s.pickCD > 0 || s.ay > 0.2 || !s.mesh.visible) continue;
         if (this.state === 'so_play' && s !== this.so.shooter) continue;
         const b = this.blade(s), d = len(P.x - b.x, P.z - b.z);
-        const reach = 0.75 + (this.rating(s, 'hands') - 80) * 0.01;
+        let reach = 0.75 + (this.rating(s, 'hands') - 80) * 0.01;
+        if (P.pass && P.pass.helped) {
+          if (P.pass.to === s) reach += 1.1;                       // easy catch for the intended teammate
+          else if (P.pass.safe && s.team !== P.pass.by.team) continue; // this pass can't be picked off
+        }
         if (d > reach) continue;
         if (P.shot && P.shot.team === s.team && sp > 10) continue; // don't catch your own team's shot
         if (P.shot && P.shot.team !== s.team && sp > 18 && Math.random() > 0.12) continue;
