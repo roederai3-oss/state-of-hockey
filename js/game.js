@@ -150,6 +150,7 @@
       if (next === 'overtime') { this.say('overtime', {}, 3); this.emit('banner', { text: 'OVERTIME', sub: 'Sudden death — next goal wins' }); }
       else { this.say('period', {}, 3); this.emit('banner', { text: 'END OF ' + ['1ST', '2ND', '3RD'][this.period - 1], sub: this.o.home.abbr + ' ' + h + ' – ' + a + ' ' + this.o.away.abbr }); }
       this.period++; this.clock = this.periodLen;
+      this.emit('intermission', { period: this.period - 1, overtime: next === 'overtime' });
     }
 
     finish(extra) {
@@ -1081,7 +1082,7 @@
       if (this.state === 'replay') this.endReplay();
       else if (this.state === 'goal') { this.stateT = 0; this.replayOK = false; this.slowmo = 0; }
       else if (this.state === 'intro') { this.stateT = 0; if (SOH.announcer) SOH.announcer.stop(); }
-      else if (this.state === 'intermission') this.stateT = 0;
+      else if (this.state === 'intermission' && !this.miniPending) this.stateT = 0;
     }
 
     // ---------- shootout ----------

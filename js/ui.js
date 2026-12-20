@@ -10,7 +10,7 @@
   // ---------- persistence ----------
   const SAVE_KEY = 'soh-save-v1', SET_KEY = 'soh-settings-v1';
   const DEF_SAVE = { v: 1, xp: 0, pucks: 100, wins: 0, losses: 0, games: 0, streak: 0, bestStreak: 0, goals: 0, kobeGoals: 0, hits: 0, ach: {}, unlocked: {}, trophies: [], owned: [], gear: {}, custom: [], rosterEdits: {}, crimsonRoster: null, kobeGuest: false, road: null, tourney: null, tourneyWins: 0, customLines: '', last: { home: 'dream', away: 'crimson' } };
-  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, controls: 'easy', unlimitedTurbo: false, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
+  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, controls: 'easy', unlimitedTurbo: false, miniGames: true, padPos: 'normal', padFade: true, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
   function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Object.assign(clone(def), v || {}); } catch (e) { return clone(def); } }
   const save = SOH.save = load(SAVE_KEY, DEF_SAVE);
   const settings = SOH.settings = load(SET_KEY, DEF_SET);
@@ -97,6 +97,7 @@
   const KEYMAP = { KeyJ: 'A', Space: 'A', KeyK: 'B', KeyL: 'C', ShiftLeft: 'T', ShiftRight: 'T' };
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (SOH.Mini && SOH.Mini.isOpen()) return;
     document.body.classList.add('desktop');
     if (e.code === 'Escape' || e.code === 'KeyP') { if (game && active === game) togglePause(); return; }
     if ((e.code === 'Enter') && game && active === game) game.skip();
@@ -220,6 +221,7 @@
       <button class="menu-btn" data-x="shoot">Shootout Challenge</button><p class="small">Five breakaways against a goalie. Score 3 to win.</p>
       <button class="menu-btn" data-x="dads">Hockey Dad Challenge</button><p class="small">Win with the Minnesota Hockey Dads before your team runs out of gas.</p>
       <button class="menu-btn" data-x="practice">Practice</button><p class="small">Free skate, shooting and passing against a goalie. No clock.</p>
+      <button class="menu-btn" data-x="mini">Intermission Mini-Games</button><p class="small">Chuck-a-Puck, Shoot for a Pizza, Clean the Ice and the Jumbotron Puck Race.</p>
       <button class="menu-btn" data-x="howto">How to Play</button>
       <button class="menu-btn ghost" data-x="backyard">Secret Backyard Rink ${save.owned.includes('arena_backyard') || settings.unlockAll ? '' : '<span class="lock">(Trophy Room shop)</span>'}</button></div></div>`);
     on('[data-x]', 'click', (e, el) => {
@@ -228,6 +230,7 @@
       if (x === 'dads') teamSelect({ mode: 'dads', home: 'dads', lockHome: true, title: 'Hockey Dad Challenge' });
       if (x === 'practice') teamSelect({ mode: 'practice', title: 'Practice' });
       if (x === 'howto') howTo(moreScreen);
+      if (x === 'mini') openMini({ fromMenu: true, kicker: 'Mini-games', onClose: () => moreScreen() });
       if (x === 'backyard') { if (save.owned.includes('arena_backyard') || settings.unlockAll) teamSelect({ mode: 'quick', arena: 'backyard', title: 'Backyard Rink' }); else toast('Buy it in the Trophy Room shop'); }
     });
     poseTeam(D.SPECIAL_TEAMS[2]);
@@ -363,6 +366,19 @@
 
   const btnLabels = { off: ['SHOOT', 'PASS', 'DEKE'], def: ['CHECK', 'SWITCH', 'POKE'], mate: ['SHOOT', 'CALL', 'POKE'] };
   let lastLbl = '';
+  // The button pad turns see-through when the puck (or your player) is behind it.
+  const padV = window.THREE ? new THREE.Vector3() : null; let padRect = null, padRectT = 0;
+  function padSeeThrough(g) {
+    const pad = $('buttons'); if (!padV || !g.cam) return;
+    if (!settings.padFade) { pad.classList.remove('see'); return; }
+    const now = performance.now();
+    if (!padRect || now - padRectT > 1000) { padRect = pad.getBoundingClientRect(); padRectT = now; }
+    const r = padRect, m = 24, W = window.innerWidth, H = window.innerHeight;
+    const behind = (x, y, z) => { padV.set(x, y, z).project(g.cam); const sx = (padV.x + 1) / 2 * W, sy = (1 - padV.y) / 2 * H; return padV.z < 1 && sx > r.left - m && sx < r.right + m && sy > r.top - m && sy < r.bottom + m; };
+    const u = g.user(), P = g.puck;
+    const see = behind(P.x, P.y || 0, P.z) || (u && behind(u.x, 1, u.z));
+    pad.classList.toggle('see', !!see);
+  }
   function updateHud() {
     const g = game; if (!g) return;
     $('sb-home').querySelector('.score').textContent = g.T0.score;
@@ -371,6 +387,7 @@
     $('sb-clock').textContent = g.o.practice ? '∞' : g.mode === 'shootout' || g.so ? 'SO' : Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0');
     $('sb-period').textContent = g.o.practice ? 'PRACTICE' : g.so ? 'SHOOTOUT' : g.period > 3 ? 'OT' : ['1ST', '2ND', '3RD'][g.period - 1] || '';
     const u = g.user();
+    padSeeThrough(g);
     if (u) $('turbometer').firstElementChild.style.width = Math.round(u.stam * 100) + '%';
     if (g.o.dadChallenge) $('endurance').querySelector('i').style.width = Math.max(0, g.T0.endurance * 100) + '%';
     const P = g.puck;
@@ -402,6 +419,16 @@
       if (d.kobe && d.scorerG >= 3) gameMeta.kobeHat = true;
     }
     if (type === 'banner') banner(d.text, d.sub, d.small);
+    if (type === 'intermission' && settings.miniGames !== false && game && !game.o.autoplay && SOH.Mini) {
+      const g = game; g.miniPending = true; g.stateT = 999;
+      setTimeout(() => {
+        if (game !== g || g.disposed || g.state !== 'intermission') { g.miniPending = false; return; }
+        g.paused = true; SOH.announcer.stop();
+        const H = g.o.home, A = g.o.away;
+        openMini({ kicker: d.overtime ? 'Before overtime' : ['1st', '2nd', '3rd'][d.period - 1] + ' intermission', sub: `${H.abbr} ${g.T0.score} – ${g.teams[1].score} ${A.abbr}`,
+          onClose: () => { g.miniPending = false; g.paused = false; g.stateT = 0.6; show('hud'); } });
+      }, 1800);
+    }
     if (type === 'powerup') toast((d.team === 0 ? '' : 'CPU: ') + d.name + '!', 1800);
     if (type === 'replay') $('hud').classList.toggle('replay', d.on);
     if (type === 'kobeIntro') banner('KOBE ROEDER', '#19 · 99 OVR · The best player in the game');
@@ -414,6 +441,10 @@
     }
   }
 
+  // Mini-games: pucks earned there go straight into the save.
+  function openMini(o) {
+    SOH.Mini.open(Object.assign({ onReward: n => { save.pucks += n; persist(); } }, o));
+  }
   function togglePause() {
     if (!game) return;
     game.paused = !game.paused;
@@ -786,7 +817,8 @@
     const ctl = ['easy', 'controller', 'classic'].includes(settings.controls) ? settings.controls : 'easy';
     document.body.classList.remove('ctl-easy', 'ctl-controller', 'ctl-classic'); document.body.classList.add('ctl-' + ctl);
     // Easy controls get slightly bigger buttons.
-    document.documentElement.style.setProperty('--btn-scale', settings.btnScale * (ctl === 'easy' ? 1.1 : 1));
+    document.body.classList.toggle('pad-corner', settings.padPos === 'corner');
+    document.documentElement.style.setProperty('--btn-scale', settings.btnScale * (ctl === 'easy' ? 1.1 : 1) * (settings.padPos === 'corner' ? 0.88 : 1));
     document.documentElement.style.setProperty('--btn-alpha', settings.btnAlpha);
     SOH.Sfx.setVolume(settings.sfx);
     SOH.Music.setVolume(settings.music);
@@ -806,9 +838,11 @@
       <div class="section"><h3>GAMEPLAY</h3><div class="opts">
         <label class="opt">CPU ${sel('s-diff', S.difficulty, LEVELS)}</label>
         <label class="opt">Period ${sel('s-len', S.periodLen, [[45, '0:45'], [60, '1:00'], [90, '1:30'], [120, '2:00']])}</label>
-        ${chk('s-assist', S.assist, 'Assisted aiming')}${chk('s-auto', S.autoSwitch, 'Auto-switch defender')}${chk('s-rep', S.replays, 'Goal replays')}${chk('s-mad', S.madness, 'Arcade Madness by default')}</div></div>
+        ${chk('s-assist', S.assist, 'Assisted aiming')}${chk('s-auto', S.autoSwitch, 'Auto-switch defender')}${chk('s-rep', S.replays, 'Goal replays')}${chk('s-mini', S.miniGames, 'Intermission mini-games')}${chk('s-mad', S.madness, 'Arcade Madness by default')}</div></div>
       <div class="section"><h3>CONTROLS</h3><div class="opts">
         <label class="opt">Controls ${sel('s-ctl', S.controls, [['easy', 'Easy: push stick all the way = turbo'], ['controller', 'Controller: game-controller buttons'], ['classic', 'Classic: original layout']])}</label>
+        <label class="opt">Button pad spot ${sel('s-pad', S.padPos, [['normal', 'Normal'], ['corner', 'Tucked in the corner (smaller)']])}</label>
+        ${chk('s-padfade', S.padFade, 'See-through buttons when the puck is behind them')}
         <label class="opt">Button size <input type="range" id="s-bs" min="0.75" max="1.4" step="0.05" value="${S.btnScale}"></label>
         <label class="opt">Button opacity <input type="range" id="s-ba" min="0.3" max="1" step="0.05" value="${S.btnAlpha}"></label>
         ${chk('s-ut', S.unlimitedTurbo, 'Unlimited turbo (your player never runs out)')}
@@ -827,8 +861,8 @@
       <p class="small">State of Hockey 3v3 · ${D.COMMENTARY.__count} commentary lines · Teams use original designs inspired by traditional colors; ratings are fictional.</p>
     </div>`);
     const bind = (id, key, conv) => { const el = $(id); el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { S[key] = el.type === 'checkbox' ? el.checked : conv ? conv(el.value) : el.value; persist(); applySettings(); }); };
-    bind('s-diff', 'difficulty'); bind('s-len', 'periodLen', Number); bind('s-assist', 'assist'); bind('s-auto', 'autoSwitch'); bind('s-rep', 'replays'); bind('s-mad', 'madness');
-    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-ctl', 'controls'); bind('s-ut', 'unlimitedTurbo'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
+    bind('s-diff', 'difficulty'); bind('s-len', 'periodLen', Number); bind('s-assist', 'assist'); bind('s-auto', 'autoSwitch'); bind('s-rep', 'replays'); bind('s-mini', 'miniGames'); bind('s-mad', 'madness');
+    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-ctl', 'controls'); bind('s-pad', 'padPos'); bind('s-padfade', 'padFade'); bind('s-ut', 'unlimitedTurbo'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
     bind('s-von', 'voiceOn'); bind('s-cap', 'captions'); bind('s-unlock', 'unlockAll');
     $('s-test').onclick = () => { unlockAudio(); SOH.announcer.say(pick(['kobe_goal', 'hit', 'openmiss', 'opening']), { player: 'Kobe Roeder', team: 'OMGHA', opp: 'Edina' }, 3); };
     $('s-clips').onchange = async e => { const n = await SOH.VoicePack.addFiles([...e.target.files]); toast(`Loaded ${n} clips`); settingsScreen(); };
