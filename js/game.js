@@ -949,7 +949,7 @@
       else this.say('goal', { player: name, team: team.name }, 3);
       if (scorer.g === 3 && !scorer.kobe) this.emit('banner', { text: 'HAT TRICK!', sub: name });
       this.emit('goal', { team: ti, scorer: name, num: scorer.p.num, assists: assisters.map(s => this.pname(s)), kobe: scorer.kobe, gwg: lateGWG, ot: this.period > 3, scorerId: scorer.p.id, scorerG: scorer.g, fire });
-      this.state = 'goal'; this.stateT = lateGWG ? 4.2 : 3.4;
+      this.state = 'goal'; this.stateT = lateGWG ? 4.6 : 4.0;
       this.replayOK = true; this.goalTeam = ti; this.goalSide = side;
       if (this.period > 3 && !this.o.practice) { this.replayOK = false; this.overtimeWin = true; }
     }
@@ -969,15 +969,72 @@
       if (t.data.goldBlades) for (let i = 0; i < 60; i++) this.particles.emit(rand(-10, 10) + side * 15, 8, rand(-8, 8), rand(-1, 1), rand(-1, 0), rand(-1, 1), '#ffd700', 3, 1.5);
       if (!scorer) return;
       // celebration choreography
-      const kinds = ['jump', 'spin', 'glass', 'guitar'];
-      const kind = scorer.kobe ? 'kobe' : scorer.dad ? 'breather' : t.data.farm ? 'tractor' : kinds[Math.floor(Math.random() * kinds.length)];
-      const cx = side * (R.GX - 5), cz = R.W - 1.4;
-      scorer.celebrate = { x: cx, z: cz, kind, t: 0 };
-      t.skaters.forEach((s, i) => { if (s !== scorer) s.celebrate = { x: cx - side * (1.3 + i * 0.6), z: cz - 1.2 - i * 0.4, kind: 'hug', t: 0 }; M().setExpression(s.parts, 'happy'); });
+      const kinds = ['jump', 'spin', 'glass', 'guitar', 'kneeslide', 'bow', 'flex', 'airplane', 'snowangel', 'fishing', 'robot'];
+      const pick = kinds[Math.floor(Math.random() * kinds.length)];
+      const sig = (k) => Math.random() < 0.6 ? k : pick;   // signature celly most of the time
+      const kind = scorer.kobe ? sig('kobe') : scorer.korbin ? sig('flex') : scorer.rocco ? sig('bow') : scorer.dad ? 'breather' : t.data.farm ? 'tractor' : pick;
+      const cx = side * (R.GX - 7), cz = 4.5;
+      scorer.celebrate = { x: cx, z: cz, ox: cx, oz: cz, kind, t: 0, side };
+      t.skaters.forEach((s, i) => { if (s !== scorer) s.celebrate = { x: cx - side * (2.6 + i * 0.9), z: cz - 2.6 - i * 0.6, kind: 'hug', t: 0 }; M().setExpression(s.parts, 'happy'); });
       opp.skaters.forEach(s => { s.celebrate = { x: -side * 6 + rand(-3, 3), z: rand(-6, 0), kind: 'sad', t: 0 }; M().setExpression(s.parts, 'sad'); });
       M().setExpression(scorer.parts, 'happy');
       M().setExpression(opp.goalie.parts, 'shock');
       this.celebFocus = scorer;
+    }
+
+    // ---------- fun goal celebrations ----------
+    fancyCelly(s, c, pr, m, near, dt) {
+      const NAMES = { kneeslide: 'THE KNEE SLIDE', bow: 'BOW AND ARROW', flex: 'THE FLEX', airplane: 'THE AIRPLANE', snowangel: 'SNOW ANGEL', fishing: 'GONE ICE FISHING', robot: 'THE ROBOT' };
+      if (!NAMES[c.kind]) return;
+      pr.cellyPose = true;
+      const t = c.t, aL = pr.armL.rotation, aR = pr.armR.rotation, r0L = pr.armL.userData.r0, r0R = pr.armR.userData.r0;
+      if (!c.named && t > 1.2 && this.celebFocus === s) { c.named = true; this.emit('banner', { text: NAMES[c.kind], small: true }); }
+      const face = c.side > 0 ? 0 : Math.PI;
+      if (near && c.kind !== 'bow' && c.kind !== 'airplane' && c.kind !== 'robot') m.rotation.y = 0; // face the camera
+      switch (c.kind) {
+        case 'kneeslide':
+          if (near) { m.position.y = -0.32; pr.rig.rotation.x = -0.25; aL.set(r0L.x, 0, -2.5); aR.set(r0R.x, 0, 2.5); pr.head.rotation.x = -0.35; }
+          break;
+        case 'bow': {
+          if (!near) break;
+          m.rotation.y = -face;
+          const pull = Math.min(1, t / 1.1);
+          aL.set(0, 0, -1.55); aR.set(0, 0, 1.2 + pull * 0.6); pr.stickPivot.rotation.y = 1.2;
+          if (!c.fired && t > 1.3) { c.fired = true; this.sfx('pass'); for (let i = 0; i < 26; i++) this.particles.emit(s.x + Math.cos(face) * i * 0.35, 1.5, s.z + Math.sin(face) * i * 0.35, Math.cos(face) * 14, 0.5, Math.sin(face) * 14, i % 2 ? '#ffd700' : '#ffffff', 0.5, 0); }
+          break;
+        }
+        case 'flex': {
+          const p = Math.sin(t * 6) * 0.25;
+          aL.set(0, 0, -2.4 - p); aR.set(0, 0, 2.4 + p);
+          pr.stickPivot.rotation.x = -2.3 + p; m.position.y = Math.abs(Math.sin(t * 6)) * 0.35; pr.rig.rotation.z = Math.sin(t * 12) * 0.12;
+          if (near && Math.random() < 0.15) this.particles.emit(s.x, 2.2, s.z, rand(-2, 2), rand(2, 4), rand(-2, 2), '#ffcc33', 0.6, 3);
+          break;
+        }
+        case 'airplane':
+          c.x = c.ox + Math.cos(t * 2.2) * 2.6; c.z = c.oz + Math.sin(t * 2.2) * 2.6;
+          aL.set(0, 0, -1.6); aR.set(0, 0, 1.6); pr.rig.rotation.z = Math.sin(t * 2.2) * 0.4;
+          break;
+        case 'snowangel':
+          if (!near) break;
+          pr.rig.rotation.x = -1.45; m.position.y = -0.1;
+          aL.set(0, 0, -0.8 - Math.abs(Math.sin(t * 5)) * 1.4); aR.set(0, 0, 0.8 + Math.abs(Math.sin(t * 5)) * 1.4);
+          if (Math.random() < 0.5) this.particles.emit(s.x + rand(-1, 1), 0.2, s.z + rand(-1, 1), rand(-1, 1), rand(1, 2), rand(-1, 1), '#ffffff', 0.7, 2);
+          break;
+        case 'fishing':
+          if (!near) break;
+          m.position.y = -0.3; pr.rig.rotation.x = 0.25;
+          pr.stickPivot.rotation.x = t < 1.7 ? -0.3 + Math.sin(t * 9) * 0.15 : -1.5;
+          if (!c.caught && t > 1.7) { c.caught = true; this.sfx('pass'); for (let i = 0; i < 30; i++) this.particles.emit(s.x + Math.cos(s.face) * 1.5, 0.3, s.z + Math.sin(s.face) * 1.5, rand(-2, 2), rand(4, 8), rand(-2, 2), i % 3 ? '#7fd3ff' : '#c0c0c0', 1, 6); }
+          break;
+        case 'robot': {
+          if (!near) break;
+          const step = Math.floor(t * 3);
+          pr.rig.rotation.y = (step % 4) * Math.PI / 2;
+          aL.set(step % 2 ? -1.2 : 0, 0, -0.3); aR.set(step % 2 ? 0 : -1.2, 0, 0.3);
+          m.position.y = (step % 2) * 0.12;
+          break;
+        }
+      }
     }
 
     afterGoal() {
@@ -1168,7 +1225,9 @@
           else if (c.kind === 'tractor') { pr.stickPivot.rotation.x = -1.4; pr.rig.rotation.z = Math.sin(c.t * 6) * 0.2; }
           else if (c.kind === 'hug' && near) { m.position.y = Math.abs(Math.sin(c.t * 7 + s.idx)) * 0.4; }
           else if (c.kind === 'sad') { pr.head.rotation.x = 0.4; }
+          else this.fancyCelly(s, c, pr, m, near, dt);
         } else pr.head.rotation.x = 0;
+        if (!s.celebrate && pr.cellyPose) { pr.cellyPose = false; pr.armL.rotation.copy(pr.armL.userData.r0); pr.armR.rotation.copy(pr.armR.userData.r0); pr.body.rotation.x = 0; pr.body.position.y = 0; }
         // eyes look at the puck
         const lx = P.x - s.x, lz = P.z - s.z, ll = len(lx, lz) || 1;
         const local = Math.atan2(lz, lx) - s.face;
@@ -1270,6 +1329,15 @@
       const u = this.user();
       if (u && this.state === 'play') { fx = P.x * 0.7 + u.x * 0.3; fz = P.z * 0.7 + u.z * 0.3; }
       if (this.celebFocus && this.state === 'goal') { fx = this.celebFocus.x; fz = this.celebFocus.z; }
+      // Goal celebration: swoop in close on the scorer.
+      if (this.celebFocus && this.state === 'goal' && this.celebFocus.celebrate) {
+        const f = this.celebFocus, sd = f.celebrate.side || 1;
+        const pos = new T.Vector3(f.x - sd * 2.2, 3.4, f.z + 6.2), look = new T.Vector3(f.x, 1.1, f.z);
+        const k = Math.min(1, dt * 2.6);
+        this.camPos.lerp(pos, k); this.camLook.lerp(look, k);
+        this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook);
+        return;
+      }
       const aspect = this.cam.aspect;
       const portrait = aspect < 1.2;
       const user = (SOH.settings && SOH.settings.camZoom) || 1;

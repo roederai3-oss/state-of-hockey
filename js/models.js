@@ -192,7 +192,8 @@
     const arrow = mesh(geo('arrow', () => new T.ConeGeometry(0.22, 0.4, 3)), new T.MeshBasicMaterial({ color: 0xffeb3b }), 0, 3.0, 0);
     arrow.rotation.x = Math.PI; arrow.visible = false; root3.add(arrow);
 
-    const parts = { headBase: 1.25, rig, body, head, eyes, pupils, brows, smile, frown, ohm, hair, helmet, legs, stickPivot, stick: s, blade, gloveTop, gloveLow, shadow, ring, arrow, blocker, catcher, torso };
+    armL.userData.r0 = armL.rotation.clone(); armR.userData.r0 = armR.rotation.clone();
+    const parts = { headBase: 1.25, armL, armR, rig, body, head, eyes, pupils, brows, smile, frown, ohm, hair, helmet, legs, stickPivot, stick: s, blade, gloveTop, gloveLow, shadow, ring, arrow, blocker, catcher, torso };
     root3.userData.parts = parts;
     return root3;
   }
