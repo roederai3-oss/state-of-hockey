@@ -8,7 +8,7 @@
   const SOH = root.SOH = root.SOH || {};
 
   class Sfx {
-    constructor() { this.ctx = null; this.vol = 0.8; this.crowdGain = null; }
+    constructor() { this.ctx = null; this.vol = 0.8; this.crowdGain = null; this.crowdBase = 0; }
     unlock() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = root.AudioContext || root.webkitAudioContext;
@@ -67,13 +67,16 @@
     }
     startCrowd() {
       const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
-      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
-      const g = this.ctx.createGain(); g.gain.value = 0.03;
+      // soft low rumble (a bright filter sounded like static on phone speakers)
+      const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 0.4;
+      const g = this.ctx.createGain(); g.gain.value = this.crowdBase;
       s.connect(f); f.connect(g); g.connect(this.master); s.start();
       this.crowdGain = g;
     }
     crowd(level) { if (this.crowdGain) this.crowdGain.gain.setTargetAtTime(level, this.now(), 0.3); }
-    cheer(sec) { if (!this.crowdGain) return; this.crowd(0.22); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(0.03), (sec || 1) * 2500); }
+    // crowdBase: 0 on menus (silent), small during games
+    setCrowdBase(v) { this.crowdBase = v; this.crowd(v); }
+    cheer(sec) { if (!this.crowdGain) return; this.crowd(0.16); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(this.crowdBase), (sec || 1) * 2500); }
     groan() { this.crowd(0.1); clearTimeout(this._ct); this._ct = setTimeout(() => this.crowd(0.03), 900); }
     vibrate(ms) { try { if (SOH.settings && SOH.settings.haptics && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not supported */ } }
   }
@@ -187,6 +190,24 @@
   }
 
   SOH.Sfx = new Sfx();
+  // Background music for the menus (music/menu.mp3). Paused during games.
+  const Music = {
+    el: null, gain: null, vol: 0.5, want: false, unlocked: false,
+    ensure() {
+      if (this.el) return this.el;
+      this.el = new Audio('music/menu.mp3'); this.el.loop = true; this.el.preload = 'auto';
+      // Route through Web Audio so the volume slider works on iPhone (iOS ignores audio.volume).
+      const ctx = SOH.Sfx && SOH.Sfx.ctx;
+      if (ctx) { try { const src = ctx.createMediaElementSource(this.el); this.gain = ctx.createGain(); this.gain.gain.value = this.vol; src.connect(this.gain); this.gain.connect(ctx.destination); } catch (e) { this.gain = null; } }
+      return this.el;
+    },
+    applyVol() { if (this.gain) this.gain.gain.value = this.vol; else if (this.el) this.el.volume = this.vol; },
+    setVolume(v) { this.vol = v; this.applyVol(); if (v <= 0) { if (this.el) this.el.pause(); } else if (this.want) this.play(); },
+    play() { this.want = true; if (!this.unlocked || this.vol <= 0) return; const a = this.ensure(); this.applyVol(); if (a.paused) a.play().catch(() => {}); },
+    pause() { this.want = false; if (this.el && !this.el.paused) this.el.pause(); },
+    unlock() { this.unlocked = true; if (this.want) this.play(); }
+  };
+  SOH.Music = Music;
   SOH.VoicePack = VoicePack;
   SOH.Announcer = Announcer;
 })(window);

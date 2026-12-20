@@ -10,7 +10,7 @@
   // ---------- persistence ----------
   const SAVE_KEY = 'soh-save-v1', SET_KEY = 'soh-settings-v1';
   const DEF_SAVE = { v: 1, xp: 0, pucks: 100, wins: 0, losses: 0, games: 0, streak: 0, bestStreak: 0, goals: 0, kobeGoals: 0, hits: 0, ach: {}, unlocked: {}, trophies: [], owned: [], gear: {}, custom: [], rosterEdits: {}, crimsonRoster: null, kobeGuest: false, road: null, tourney: null, tourneyWins: 0, customLines: '', last: { home: 'dream', away: 'crimson' } };
-  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
+  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
   function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Object.assign(clone(def), v || {}); } catch (e) { return clone(def); } }
   const save = SOH.save = load(SAVE_KEY, DEF_SAVE);
   const settings = SOH.settings = load(SET_KEY, DEF_SET);
@@ -145,7 +145,7 @@
   });
   canvas.addEventListener('pointerdown', () => { unlockAudio(); if (game && active === game) game.skip(); });
   let audioOn = false;
-  function unlockAudio() { if (audioOn) return; audioOn = true; SOH.Sfx.unlock(); SOH.Sfx.setVolume(settings.sfx); SOH.announcer.unlock(); applySettings(); }
+  function unlockAudio() { if (audioOn) return; audioOn = true; SOH.Sfx.unlock(); SOH.Sfx.setVolume(settings.sfx); SOH.announcer.unlock(); applySettings(); SOH.Music.unlock(); SOH.Sfx.setCrowdBase(document.body.classList.contains('ingame') ? 0.025 : 0); }
   document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
 
   // ---------- screens ----------
@@ -154,6 +154,9 @@
     SCREENS.forEach(s => $(s).classList.toggle('show', s === id || (id === 'pause' && s === 'hud')));
     document.body.classList.toggle('ingame', id === 'hud' || id === 'pause');
     document.body.classList.toggle('menu', id !== 'hud' && id !== 'pause');
+    const inGame = id === 'hud' || id === 'pause';
+    if (inGame) SOH.Music.pause(); else SOH.Music.play();
+    SOH.Sfx.setCrowdBase(inGame ? 0.025 : 0);
   }
   let backFn = null;
   $('backbtn').addEventListener('click', () => { SOH.Sfx.click(); (backFn || titleScreen)(); });
@@ -780,6 +783,7 @@
     document.documentElement.style.setProperty('--btn-scale', settings.btnScale);
     document.documentElement.style.setProperty('--btn-alpha', settings.btnAlpha);
     SOH.Sfx.setVolume(settings.sfx);
+    SOH.Music.setVolume(settings.music);
     SOH.announcer.vol = settings.voice; SOH.announcer.voiceOn = settings.voiceOn;
   }
   function loadCustomLines() {
@@ -803,6 +807,7 @@
         ${chk('s-hap', S.haptics, 'Vibration (Android)')}</div></div>
       <div class="section"><h3>AUDIO & ANNOUNCER</h3><div class="opts">
         <label class="opt">Effects <input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${S.sfx}"></label>
+        <label class="opt">Music <input type="range" id="s-music" min="0" max="1" step="0.05" value="${S.music}"></label>
         <label class="opt">Commentary <input type="range" id="s-voice" min="0" max="1" step="0.05" value="${S.voice}"></label>
         ${chk('s-von', S.voiceOn, 'Announcer voice')}${chk('s-cap', S.captions, 'Captions')}<button class="menu-btn small" id="s-test">Test the announcer</button></div>
         <p class="small">The temporary voice is your device's built-in speech. To use Joey's real voice, load audio clips named after line ids (for example <b>kobe_goal_1.mp3</b>). Recorded clips always win over the temporary voice. ${Object.keys(SOH.VoicePack.clips).length} clips loaded.</p>
@@ -815,7 +820,7 @@
     </div>`);
     const bind = (id, key, conv) => { const el = $(id); el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { S[key] = el.type === 'checkbox' ? el.checked : conv ? conv(el.value) : el.value; persist(); applySettings(); }); };
     bind('s-diff', 'difficulty'); bind('s-len', 'periodLen', Number); bind('s-assist', 'assist'); bind('s-auto', 'autoSwitch'); bind('s-rep', 'replays'); bind('s-mad', 'madness');
-    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-sfx', 'sfx', Number); bind('s-voice', 'voice', Number);
+    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
     bind('s-von', 'voiceOn'); bind('s-cap', 'captions'); bind('s-unlock', 'unlockAll');
     $('s-test').onclick = () => { unlockAudio(); SOH.announcer.say(pick(['kobe_goal', 'hit', 'openmiss', 'opening']), { player: 'Kobe Roeder', team: 'OMGHA', opp: 'Edina' }, 3); };
     $('s-clips').onchange = async e => { const n = await SOH.VoicePack.addFiles([...e.target.files]); toast(`Loaded ${n} clips`); settingsScreen(); };
