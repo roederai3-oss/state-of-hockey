@@ -87,6 +87,12 @@
         const tx = db.transaction('clips', 'readonly'), st = tx.objectStore('clips');
         await new Promise((res) => { const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { this.clips[c.key] = URL.createObjectURL(c.value); c.continue(); } else res(); }; r.onerror = res; });
       } catch (e) { /* storage unavailable: fine, TTS fallback */ }
+      // Clips shipped with the website (voice/manifest.json lists line ids; files are voice/<id>.mp3).
+      // Clips loaded on this device in Settings still win.
+      try {
+        const r = await fetch('voice/manifest.json', { cache: 'no-cache' });
+        if (r.ok) { const ids = await r.json(); for (const id of ids) if (!this.clips[id]) this.clips[id] = 'voice/' + id + '.mp3'; }
+      } catch (e) { /* no shipped voice pack: fine */ }
       return Object.keys(this.clips).length;
     },
     db() {
