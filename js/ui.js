@@ -415,6 +415,22 @@
     if (game.paused) SOH.announcer.stop();
   }
   $('pausebtn').addEventListener('click', togglePause);
+  // Camera zoom: + / - buttons in the game (also Z / X on a keyboard). Saved for next time.
+  const ZOOMS = [0.65, 0.8, 1, 1.2, 1.4], ZOOM_NAMES = ['Closest', 'Close', 'Normal', 'Wide', 'Widest'];
+  function zoomStep(d) {
+    let i = ZOOMS.findIndex(z => Math.abs(z - (settings.camZoom || 1)) < 0.01); if (i < 0) i = 2;
+    i = Math.max(0, Math.min(ZOOMS.length - 1, i + d)); settings.camZoom = ZOOMS[i];
+    try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+    toast('Camera: ' + ZOOM_NAMES[i], 900);
+  }
+  $('zoomin').addEventListener('click', () => zoomStep(-1));
+  $('zoomout').addEventListener('click', () => zoomStep(1));
+  addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (game && (e.key === 'z' || e.key === 'Z')) zoomStep(-1); if (game && (e.key === 'x' || e.key === 'X')) zoomStep(1); });
+  // iPhone Safari ignores "no zoom" in the page settings: stop pinch and double-tap from zooming the whole page.
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (e.scale && e.scale !== 1) e.preventDefault(); }, { passive: false });
+  let lastTap = 0;
+  document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTap < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); lastTap = now; }, { passive: false });
   $('resume').addEventListener('click', togglePause);
   $('quit').addEventListener('click', () => { game.paused = false; titleScreen(); });
   $('howto2').addEventListener('click', () => { howTo(() => show('pause')); });

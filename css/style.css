@@ -260,3 +260,7 @@ summary{font-weight:800;cursor:pointer;min-height:32px;display:flex;align-items:
 #toast{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));background:#111d;border:1px solid var(--gold);color:#fff;padding:8px 14px;border-radius:10px;font-weight:700;opacity:0;transform:translateY(-10px);transition:.25s;pointer-events:none;z-index:60;max-width:70vw}
 #toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* camera zoom buttons: top-right corner, above the touch areas */
+#hud .zoombtn{left:auto;right:calc(10px + var(--sr));color:#fff;font-size:26px;line-height:1;z-index:5}
+#zoomout{right:calc(60px + var(--sr)) !important}

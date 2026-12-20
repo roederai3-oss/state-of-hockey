@@ -1253,7 +1253,8 @@
       if (this.celebFocus && this.state === 'goal') { fx = this.celebFocus.x; fz = this.celebFocus.z; }
       const aspect = this.cam.aspect;
       const portrait = aspect < 1.2;
-      const zoom = this.state === 'goal' ? 0.7 : this.state === 'so_play' || this.state === 'so_setup' ? 0.9 : 1;
+      const user = (SOH.settings && SOH.settings.camZoom) || 1;
+      const zoom = (this.state === 'goal' ? 0.7 : this.state === 'so_play' || this.state === 'so_setup' ? 0.9 : 1) * user;
       const h = (portrait ? 22 : 9.2) * zoom, back = (portrait ? 20 : 14) * zoom;
       // keep the camera from showing too much outside the rink: limit by visible half-width
       const dist = Math.hypot(h, back);
