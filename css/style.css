@@ -158,17 +158,32 @@ body.menu #caption.show{transform:none}
 
 /* touch controls */
 #stickzone{position:absolute;left:0;top:70px;bottom:0;width:45%;pointer-events:auto;touch-action:none}
-#stick{position:absolute;width:calc(130px*var(--btn-scale));height:calc(130px*var(--btn-scale));margin:calc(-65px*var(--btn-scale)) 0 0 calc(-65px*var(--btn-scale));left:calc(110px + var(--sl));top:calc(100% - 120px - var(--sbm));border-radius:50%;background:radial-gradient(circle,#ffffff10,#ffffff22);border:2px solid #ffffff44;opacity:var(--btn-alpha);pointer-events:none}
-#stick .knob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#b9c7d6);box-shadow:0 3px 10px #0008}
-#buttons{position:absolute;right:calc(14px + var(--sr));bottom:calc(18px + var(--sbm));width:calc(230px*var(--btn-scale));height:calc(200px*var(--btn-scale));pointer-events:none;opacity:var(--btn-alpha)}
-.btn{position:absolute;border-radius:50%;border:0;pointer-events:auto;touch-action:none;font-family:Bungee,Impact,sans-serif;font-size:calc(12px*var(--btn-scale));color:#fff;text-shadow:0 2px 0 #0006;box-shadow:inset 0 -5px 0 #0004,0 4px 12px #0007;display:grid;place-items:center}
+#stick{position:absolute;width:calc(130px*var(--btn-scale));height:calc(130px*var(--btn-scale));margin:calc(-65px*var(--btn-scale)) 0 0 calc(-65px*var(--btn-scale));left:calc(110px + var(--sl));top:calc(100% - 120px - var(--sbm));border-radius:50%;background:radial-gradient(circle,#0b0f16cc 55%,#1c2533cc);border:3px solid #ffffff38;box-shadow:inset 0 0 0 10px #ffffff0d,0 6px 16px #0007;opacity:var(--btn-alpha);pointer-events:none;transition:box-shadow .15s,border-color .15s}
+#stick .knob{position:absolute;left:50%;top:50%;width:50%;height:50%;margin:-25% 0 0 -25%;border-radius:50%;background:radial-gradient(circle at 50% 50%,#3a4454 38%,#566174 40%,#2b3340 70%);border:3px solid #7d8aa0;box-shadow:0 4px 10px #000a}
+#stick.boost{border-color:#69f0ae;box-shadow:inset 0 0 0 10px #69f0ae22,0 0 22px #69f0aeaa}
+#stick.boost .knob{border-color:#69f0ae}
+#stick .boosttag{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);font:12px Bungee,Impact,sans-serif;color:#69f0ae;text-shadow:0 2px 0 #000a;opacity:0;transition:opacity .15s;white-space:nowrap}
+#stick.boost .boosttag{opacity:1}
+#buttons{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sbm));width:calc(236px*var(--btn-scale));height:calc(228px*var(--btn-scale));pointer-events:none;opacity:var(--btn-alpha)}
+#buttons .padbase{position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle,#0b0f1699,#1c253388);border:2px solid #ffffff1c;box-shadow:inset 0 3px 12px #0008}
+.btn{position:absolute;width:calc(80px*var(--btn-scale));height:calc(80px*var(--btn-scale));border-radius:50%;border:3px solid #ffffff40;pointer-events:auto;touch-action:none;font-family:Bungee,Impact,sans-serif;font-size:calc(12px*var(--btn-scale));color:#fff;text-shadow:0 2px 0 #0006;box-shadow:inset 0 -6px 0 #0005,inset 0 4px 0 #ffffff30,0 5px 0 #0007,0 8px 14px #0006;display:grid;place-items:center;transition:transform .05s}
 .btn span{pointer-events:none}
-.btn.down{transform:scale(.92);filter:brightness(1.25)}
-.b-a{width:42%;height:48%;right:0;bottom:0;background:radial-gradient(circle at 40% 30%,#ff5470,var(--crimson-d));font-size:calc(14px*var(--btn-scale))}
-.b-b{width:32%;height:36%;right:44%;bottom:2%;background:radial-gradient(circle at 40% 30%,#5aa7ff,#1452a8)}
-.b-c{width:32%;height:36%;right:10%;bottom:52%;background:radial-gradient(circle at 40% 30%,#ffd54f,#c08b00);color:#1a1a1a;text-shadow:none}
-.b-t{width:28%;height:32%;right:52%;bottom:44%;background:radial-gradient(circle at 40% 30%,#69f0ae,#0f8a4a)}
+.btn.down{transform:translateY(4px) scale(.95);filter:brightness(1.3);box-shadow:inset 0 -2px 0 #0005,0 1px 0 #0007}
+/* controller diamond: shoot bottom, pass right, deke top, turbo left */
+.b-a{width:calc(90px*var(--btn-scale));height:calc(90px*var(--btn-scale));left:calc(50% - 45px*var(--btn-scale));bottom:0;background:radial-gradient(circle at 40% 30%,#ff5470,var(--crimson-d));font-size:calc(14px*var(--btn-scale))}
+.b-b{right:0;top:calc(50% - 44px*var(--btn-scale));background:radial-gradient(circle at 40% 30%,#5aa7ff,#1452a8)}
+.b-c{left:calc(50% - 40px*var(--btn-scale));top:0;background:radial-gradient(circle at 40% 30%,#ffd54f,#c08b00);color:#1a1a1a;text-shadow:none}
+.b-t{left:0;top:calc(50% - 44px*var(--btn-scale));background:radial-gradient(circle at 40% 30%,#69f0ae,#0f8a4a)}
+.b-t.auto{box-shadow:inset 0 -6px 0 #0005,0 0 0 4px #69f0ae,0 0 20px #69f0ae}
 .b-a .charge{position:absolute;inset:-6px;border-radius:50%;border:4px solid var(--gold);clip-path:inset(100% 0 0 0)}
+/* Classic layout (Settings > Controls > Classic) */
+body.ctl-classic #buttons{width:calc(230px*var(--btn-scale));height:calc(200px*var(--btn-scale));bottom:calc(18px + var(--sbm))}
+body.ctl-classic #buttons .padbase{display:none}
+body.ctl-classic .btn{border:0;box-shadow:inset 0 -5px 0 #0004,0 4px 12px #0007}
+body.ctl-classic .b-a{width:42%;height:48%;right:0;left:auto;top:auto;bottom:0}
+body.ctl-classic .b-b{width:32%;height:36%;right:44%;top:auto;bottom:2%}
+body.ctl-classic .b-c{width:32%;height:36%;right:10%;left:auto;top:auto;bottom:52%}
+body.ctl-classic .b-t{width:28%;height:32%;right:52%;left:auto;top:auto;bottom:44%}
 #keyhint{position:absolute;bottom:calc(6px + var(--sbm));left:50%;transform:translateX(-50%);font-size:12px;color:#ffffffaa;white-space:nowrap;display:none}
 body.desktop #keyhint{display:block}
 body.desktop #caption{bottom:calc(30px + var(--sbm))}

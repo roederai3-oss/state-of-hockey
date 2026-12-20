@@ -10,7 +10,7 @@
   // ---------- persistence ----------
   const SAVE_KEY = 'soh-save-v1', SET_KEY = 'soh-settings-v1';
   const DEF_SAVE = { v: 1, xp: 0, pucks: 100, wins: 0, losses: 0, games: 0, streak: 0, bestStreak: 0, goals: 0, kobeGoals: 0, hits: 0, ach: {}, unlocked: {}, trophies: [], owned: [], gear: {}, custom: [], rosterEdits: {}, crimsonRoster: null, kobeGuest: false, road: null, tourney: null, tourneyWins: 0, customLines: '', last: { home: 'dream', away: 'crimson' } };
-  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
+  const DEF_SET = { difficulty: 'mite', periodLen: 60, sfx: 0.8, music: 0.5, voice: 0.9, voiceOn: true, captions: true, haptics: true, btnScale: 1, btnAlpha: 0.85, controls: 'easy', assist: true, autoSwitch: true, replays: true, madness: false, unlockAll: false };
   function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Object.assign(clone(def), v || {}); } catch (e) { return clone(def); } }
   const save = SOH.save = load(SAVE_KEY, DEF_SAVE);
   const settings = SOH.settings = load(SET_KEY, DEF_SET);
@@ -113,12 +113,13 @@
     if (keys.has('KeyS') || keys.has('ArrowDown')) y += 1;
     const l = Math.hypot(x, y) || 1;
     input.x = x ? x / l : touchState.x; input.y = y ? y / l : touchState.y;
-    for (const k of ['A', 'B', 'C', 'T']) input[k] = touchState[k] || [...keys].some(c => KEYMAP[c] === k);
+    for (const k of ['A', 'B', 'C', 'T']) input[k] = touchState[k] || (k === 'T' && touchState.boost) || [...keys].some(c => KEYMAP[c] === k);
   }
   // joystick
   const zone = $('stickzone'), stick = $('stick'), knob = stick.querySelector('.knob');
   let stickId = null, sc = { x: 0, y: 0 };
-  function stickHome() { stick.style.left = ''; stick.style.top = ''; knob.style.transform = ''; touchState.x = touchState.y = 0; }
+  function setBoost(on) { if (touchState.boost === on) return; touchState.boost = on; stick.classList.toggle('boost', on); $('buttons').querySelector('.b-t').classList.toggle('auto', on); if (on) SOH.Sfx.vibrate(6); }
+  function stickHome() { stick.style.left = ''; stick.style.top = ''; knob.style.transform = ''; touchState.x = touchState.y = 0; setBoost(false); }
   zone.addEventListener('pointerdown', e => {
     unlockAudio(); if (stickId !== null) return;
     stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
@@ -132,7 +133,9 @@
     if (d > r) { dx = dx / d * r; dy = dy / d * r; }
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     const m = Math.min(1, d / r); const dz = d < 6 ? 0 : 1;
-    touchState.x = d ? dx / r * dz : 0; touchState.y = d ? dy / r * dz : 0; void m;
+    touchState.x = d ? dx / r * dz : 0; touchState.y = d ? dy / r * dz : 0;
+    // Auto turbo: push the stick all the way to the edge to skate at full speed.
+    setBoost(settings.controls === 'easy' && m > 0.9);
   });
   const stickUp = e => { if (e.pointerId !== stickId) return; stickId = null; stickHome(); };
   zone.addEventListener('pointerup', stickUp); zone.addEventListener('pointercancel', stickUp);
@@ -237,7 +240,7 @@
       <tr><td><b style="color:#ff5470">A</b></td><td>Tap = wrist shot · Hold = slap shot</td><td>Body check · Tap as a pass arrives = one-timer</td></tr>
       <tr><td><b style="color:#5aa7ff">B</b></td><td>Pass (aims where you push the stick)</td><td>Switch player · Call for a pass</td></tr>
       <tr><td><b style="color:#ffd54f">C</b></td><td>Deke / spin move</td><td>Poke check</td></tr>
-      <tr><td><b style="color:#69f0ae">Turbo</b></td><td colspan="2">Hold for a speed burst (watch the green meter)</td></tr></table></div>
+      <tr><td><b style="color:#69f0ae">Turbo</b></td><td colspan="2">Hold TURBO for a speed burst. With Easy controls, just push the stick all the way to the edge (watch the green meter)</td></tr></table></div>
       <div class="section"><h3>Keyboard</h3><p>WASD or arrows to skate · J or Space = A · K = B · L = C · Shift = Turbo · Esc = pause · Enter = skip celebration</p></div>
       <div class="section"><h3>Tips</h3><p>Push the stick up or down while shooting to pick a corner. Slap shots are hard but slow to load. Hold A to the max with Kobe Roeder for the Roeder Rocket. Deke right before a defender reaches you. Big hits near the boards can crack the glass.</p></div>
       <div class="section"><h3>Rules</h3><p>3-on-3 plus goalies. Three 60-second periods, no offsides, no icing, no penalties. Tied after three: sudden-death overtime, then a shootout.</p></div></div>`, back);
@@ -780,7 +783,10 @@
 
   // ---------- Settings ----------
   function applySettings() {
-    document.documentElement.style.setProperty('--btn-scale', settings.btnScale);
+    const ctl = ['easy', 'controller', 'classic'].includes(settings.controls) ? settings.controls : 'easy';
+    document.body.classList.remove('ctl-easy', 'ctl-controller', 'ctl-classic'); document.body.classList.add('ctl-' + ctl);
+    // Easy controls get slightly bigger buttons.
+    document.documentElement.style.setProperty('--btn-scale', settings.btnScale * (ctl === 'easy' ? 1.1 : 1));
     document.documentElement.style.setProperty('--btn-alpha', settings.btnAlpha);
     SOH.Sfx.setVolume(settings.sfx);
     SOH.Music.setVolume(settings.music);
@@ -802,6 +808,7 @@
         <label class="opt">Period ${sel('s-len', S.periodLen, [[45, '0:45'], [60, '1:00'], [90, '1:30'], [120, '2:00']])}</label>
         ${chk('s-assist', S.assist, 'Assisted aiming')}${chk('s-auto', S.autoSwitch, 'Auto-switch defender')}${chk('s-rep', S.replays, 'Goal replays')}${chk('s-mad', S.madness, 'Arcade Madness by default')}</div></div>
       <div class="section"><h3>CONTROLS</h3><div class="opts">
+        <label class="opt">Controls ${sel('s-ctl', S.controls, [['easy', 'Easy: push stick all the way = turbo'], ['controller', 'Controller: game-controller buttons'], ['classic', 'Classic: original layout']])}</label>
         <label class="opt">Button size <input type="range" id="s-bs" min="0.75" max="1.4" step="0.05" value="${S.btnScale}"></label>
         <label class="opt">Button opacity <input type="range" id="s-ba" min="0.3" max="1" step="0.05" value="${S.btnAlpha}"></label>
         ${chk('s-hap', S.haptics, 'Vibration (Android)')}</div></div>
@@ -820,7 +827,7 @@
     </div>`);
     const bind = (id, key, conv) => { const el = $(id); el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { S[key] = el.type === 'checkbox' ? el.checked : conv ? conv(el.value) : el.value; persist(); applySettings(); }); };
     bind('s-diff', 'difficulty'); bind('s-len', 'periodLen', Number); bind('s-assist', 'assist'); bind('s-auto', 'autoSwitch'); bind('s-rep', 'replays'); bind('s-mad', 'madness');
-    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
+    bind('s-bs', 'btnScale', Number); bind('s-ba', 'btnAlpha', Number); bind('s-hap', 'haptics'); bind('s-ctl', 'controls'); bind('s-sfx', 'sfx', Number); bind('s-music', 'music', Number); bind('s-voice', 'voice', Number);
     bind('s-von', 'voiceOn'); bind('s-cap', 'captions'); bind('s-unlock', 'unlockAll');
     $('s-test').onclick = () => { unlockAudio(); SOH.announcer.say(pick(['kobe_goal', 'hit', 'openmiss', 'opening']), { player: 'Kobe Roeder', team: 'OMGHA', opp: 'Edina' }, 3); };
     $('s-clips').onchange = async e => { const n = await SOH.VoicePack.addFiles([...e.target.files]); toast(`Loaded ${n} clips`); settingsScreen(); };

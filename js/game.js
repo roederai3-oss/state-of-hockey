@@ -296,7 +296,8 @@
 
       // stamina / turbo
       const dadMul = s.dad ? 2.2 : 1;
-      if (turbo && s.stam > 0.05) s.stam -= dt * 0.33 * dadMul; else { turbo = false; s.stam = Math.min(1, s.stam + dt * (s.dad ? 0.09 : 0.2)); }
+      const me = s === u; // the human's turbo lasts longer and refills faster
+      if (turbo && s.stam > 0.05) s.stam -= dt * (me ? 0.22 : 0.33) * dadMul; else { turbo = false; s.stam = Math.min(1, s.stam + dt * (s.dad ? 0.09 : me ? 0.3 : 0.2)); }
       if (s.dad && len(s.vx, s.vz) > 6) s.stam -= dt * 0.05;
       if (s.dad && s.stam < 0.1 && s.gassed <= 0) { s.gassed = 3; s.stam = 0.35; if (Math.random() < 0.6) this.say('dads_tired', {}, 1); }
 
