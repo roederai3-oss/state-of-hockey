@@ -9,7 +9,7 @@
   // ---------- Associations ----------
   // [id, name, abbr, mascot, rating, primary, secondary, accent, style, pattern]
   const RAW_TEAMS = [
-    ['omgha', 'Osseo-Maple Grove', 'OMG', 'OMGHA Youth', 95, '#b0122b', '#111111', '#ffffff', 'skill', 'stripes'],
+    ['omgha', 'Osseo-Maple Grove', 'OMG', 'OMGHA Youth', 99, '#b0122b', '#111111', '#ffffff', 'skill', 'stripes'],
     ['tonka', 'Minnetonka', 'MTK', 'Skippers', 94, '#0f2a6b', '#ffffff', '#7fb2e5', 'speed', 'stripes'],
     ['edina', 'Edina', 'EDN', 'Hornets', 94, '#0b5a3a', '#ffffff', '#f2c230', 'skill', 'hoops'],
     ['moorhead', 'Moorhead', 'MHD', 'Spuds', 93, '#e3661b', '#161616', '#ffffff', 'physical', 'stripes'],
@@ -113,6 +113,29 @@
     abilities: [{ id: 'snipe', name: 'Sniper Mode', desc: 'His wrist shots and one-timers are extra hard for goalies to stop.' }]
   };
   const DREAM_IDS = ['kobe', 'korbin', 'rocco'];
+
+  // ---------- OMGHA youth roster (first names + numbers only, everyone 99) ----------
+  // Korbin and Rocco are the same players as on the Dream Team (same abilities).
+  function star(id, first, num, pos) {
+    const seed = 'omg_' + id;
+    const r = k => 97 + (hash(seed + k) % 3);
+    const attrs = { overall: 99, clutch: 99 };
+    for (const k of ['speed', 'accel', 'hands', 'wrist', 'slap', 'pass', 'accuracy', 'iq', 'check', 'agility']) attrs[k] = r(k);
+    if (pos === 'G') { attrs.reflex = 99; attrs.position = 99; }
+    return { id: seed, first, last: '', num, pos, hand: (num % 2) ? 'L' : 'R', hair: HAIR[hash(seed + 'h') % HAIR.length], skin: SKIN[hash(seed + 'k') % SKIN.length],
+      hairStyle: ['flow', 'mullet', 'buzz', 'curly', 'flow'][hash(seed + 's') % 5], attrs, omgha: true };
+  }
+  const OMGHA_ROSTER = {
+    skaters: [
+      star('chase', 'Chase', 3, 'D'), star('naz', 'Naz', 5, 'D'), star('jack', 'Jack', 6, 'C'), star('carter', 'Carter', 7, 'LW'),
+      star('jacob', 'Jacob', 8, 'RW'), star('connor', 'Connor', 9, 'C'), star('forrest', 'Forrest', 10, 'LW'), star('beckett', 'Beckett', 11, 'RW'),
+      star('ben', 'Ben', 12, 'D'), star('graham', 'Graham', 13, 'C'), star('emmitt', 'Emmitt', 14, 'LW'), star('hudson', 'Hudson', 15, 'RW'),
+      KORBIN, star('charlie', 'Charlie', 17, 'D'), ROCCO
+    ],
+    goalies: [star('andy', 'Andy', 1, 'G')]
+  };
+  const OMGHA = TEAMS.find(t => t.id === 'omgha');
+  OMGHA.roster = OMGHA_ROSTER; OMGHA.rating = 99;
 
   // ---------- Special teams ----------
   function special(id, name, abbr, mascot, rating, colors, style, pattern, skaters, goalie, extra) {

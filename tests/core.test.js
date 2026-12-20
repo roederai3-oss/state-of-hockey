@@ -69,14 +69,17 @@ test('shootout ends as soon as one side cannot catch up', () => {
   assert.strictEqual(C.shootoutWinner(2, 1, 4, 4, 3), 'home');
 });
 
-test('Dream Team (Kobe, Korbin, Rocco) are the only 99s', () => {
+test('Dream Team and the OMGHA roster are the only 99s', () => {
   assert.strictEqual(C.overall(D.KOBE.attrs), 99);
   for (const p of [D.KOBE, D.KORBIN, D.ROCCO]) assert.strictEqual(C.overall(p.attrs), 99, p.first + ' is 99');
   const dream = D.SPECIAL_TEAMS.find(t => t.id === 'dream');
   assert.deepStrictEqual(dream.roster.skaters.map(p => p.id), ['kobe', 'korbin', 'rocco']);
-  const everyone = D.TEAMS.concat(D.SPECIAL_TEAMS).flatMap(t => t.roster.skaters.concat(t.roster.goalies)).filter(p => !D.DREAM_IDS.includes(p.id));
+  const everyone = D.TEAMS.concat(D.SPECIAL_TEAMS).flatMap(t => t.roster.skaters.concat(t.roster.goalies)).filter(p => !D.DREAM_IDS.includes(p.id) && !p.omgha);
   assert.ok(everyone.length > 150);
-  for (const p of everyone) assert.ok(C.overall(p.attrs) < 99, `${p.first} ${p.last} must be under 99 (only the Dream Team is 99)`);
+  const omg = D.TEAMS.find(t => t.id === 'omgha').roster;
+  assert.strictEqual(omg.skaters.length + omg.goalies.length, 16);
+  for (const p of omg.skaters.concat(omg.goalies)) { assert.strictEqual(C.overall(p.attrs), 99, p.first + ' is 99'); assert.strictEqual(p.last, ''); }
+  for (const p of everyone) assert.ok(C.overall(p.attrs) < 99, `${p.first} ${p.last} must be under 99 (only the Dream Team and OMGHA are 99)`);
   assert.strictEqual(D.KOBE.attrs.clutch, 100);
 });
 
@@ -92,7 +95,7 @@ test('created players cannot reach 99 or exceed the competitive budget', () => {
 
 test('content: 32 associations, special teams and 250+ unique commentary lines', () => {
   assert.strictEqual(D.TEAMS.length, 32);
-  assert.ok(D.TEAMS.find(t => t.id === 'omgha').rating === 95);
+  assert.ok(D.TEAMS.find(t => t.id === 'omgha').rating === 99);
   for (const id of ['dream', 'crimson', 'leafbirds', 'dads', 'farm', 'allstars']) assert.ok(D.SPECIAL_TEAMS.find(t => t.id === id), id);
   assert.ok(D.COMMENTARY.__count >= 250, 'need 250+ lines, have ' + D.COMMENTARY.__count);
   const ids = new Set();
