@@ -478,7 +478,11 @@
   }
   const COMMENTARY = buildCommentary(C);
 
-  const Data = { TEAMS, SPECIAL_TEAMS, KOBE, KORBIN, ROCCO, DREAM_IDS, ARENAS, ADS, POWERUPS, ACHIEVEMENTS, SHOP, COMMENTARY, COMMENTARY_SRC: C, HAIR, SKIN, makeAttrs, hash };
+  // How names are SAID (voice only; captions keep the real spelling). Roeder is pronounced "Raider".
+  const SAY = [[/Roeder/g, 'Raider'], [/ROEDER/g, 'RAIDER']];
+  function sayable(text) { for (const [re, to] of SAY) text = text.replace(re, to); return text; }
+
+  const Data = { sayable, TEAMS, SPECIAL_TEAMS, KOBE, KORBIN, ROCCO, DREAM_IDS, ARENAS, ADS, POWERUPS, ACHIEVEMENTS, SHOP, COMMENTARY, COMMENTARY_SRC: C, HAIR, SKIN, makeAttrs, hash };
   if (typeof module !== 'undefined' && module.exports) module.exports = Data;
   else (root.SOH = root.SOH || {}).Data = Data;
 })(typeof window !== 'undefined' ? window : globalThis);

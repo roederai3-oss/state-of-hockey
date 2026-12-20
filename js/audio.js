@@ -162,7 +162,7 @@
       }
       if (root.speechSynthesis) {
         try {
-          const u = new SpeechSynthesisUtterance(text.replace(/\{\w+\}/g, ''));
+          const u = new SpeechSynthesisUtterance(SOH.Data.sayable(text.replace(/\{\w+\}/g, '')));
           if (this.voice) u.voice = this.voice;
           u.rate = 1.12; u.pitch = 0.95; u.volume = this.vol;
           if (/!/.test(text) && priority >= 2) { u.rate = 1.2; u.pitch = 1.05; }

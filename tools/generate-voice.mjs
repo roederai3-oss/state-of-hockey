@@ -4,7 +4,7 @@
 //   ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... node tools/generate-voice.mjs [--only kobe_goal,hit] [--limit 20]
 //
 // Output: voice/<line_id>.mp3  (e.g. voice/kobe_goal_1.mp3)
-// Then in the game: Settings > Load voice clips > select the files. They are stored on the device.
+// It also writes voice/manifest.json; publish the voice/ folder with the site and every visitor hears the clips.
 // Only use a voice the owner has authorized (for example, Joey's own cloned voice).
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -33,13 +33,17 @@ for (const l of lines) {
   if (fs.existsSync(file)) continue;
   // placeholders like {player} are spoken generically
   const text = l.text.replace(/\{player\}/g, 'the kid').replace(/\{team\}/g, 'the home team').replace(/\{opp\}/g, 'the visitors').replace(/\{\w+\}/g, '');
+  const spoken = D.sayable(text);
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.6 } })
+    body: JSON.stringify({ text: spoken, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.6 } })
   });
   if (!res.ok) { console.error(l.id, res.status, await res.text()); break; }
   fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   made++; console.log('saved', l.id);
 }
-console.log(`Done. ${made} new clips in ${outDir}`);
+// List every clip so the website plays them for everyone (voice/manifest.json).
+const all = fs.readdirSync(outDir).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4)).sort();
+fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(all));
+console.log(`Done. ${made} new clips in ${outDir} (${all.length} total, manifest updated)`);
